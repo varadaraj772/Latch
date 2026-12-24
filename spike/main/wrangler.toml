@@ -1,0 +1,23 @@
+name = "latch-spike"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[vars]
+SINK_URL = "https://latch-spike-sink.varadaraj277-3b3.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "latch-spike"
+database_id = "0a0f6cad-0f46-4606-89d3-344af056a656"
+
+[[queues.producers]]
+binding = "QUEUE"
+queue = "latch-spike"
+
+[[queues.consumers]]
+queue = "latch-spike"
+max_batch_size = 5
+max_batch_timeout = 1
+max_retries = 3

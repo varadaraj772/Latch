@@ -38,8 +38,10 @@ Platform limits that shape this (Workers Free):
 | [10 ms CPU per HTTP request, 6 connections awaiting headers](https://developers.cloudflare.com/workers/platform/limits/) | Small handlers, bounded payloads |
 | [100,000 D1 rows written/day](https://developers.cloudflare.com/d1/platform/pricing/) | Estimated 2,500 events/day at 3 destinations |
 
-Not yet verified: whether the main Worker can call the sink over public HTTP, and
-the CPU limit for queue consumers on Free. Step 1 tests both on the deployed platform.
+Spike results ([SPIKE.md](SPIKE.md)): the Worker reaches the sink only with the
+`global_fetch_strictly_public` flag. Healthy deliveries were delayed badly behind
+hanging ones (p95 38 s), so destination isolation is **unsolved**; it is the first
+task of step 4. The CPU limit for queue consumers on Free is still unverified.
 
 ## 3. Data model
 
