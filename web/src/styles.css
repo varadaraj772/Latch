@@ -107,9 +107,10 @@ dialog p { margin-top: 12px; }
 .loading { display: grid; gap: 14px; }
 .loading i { height: 56px; border-radius: 12px; background: #e6e8ec; animation: wait 1.2s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: .45; } }
-.signin { max-width: 440px; padding-top: 64px; }
-.signin p { margin-top: 10px; }
-.signin form { display: flex; gap: 8px; margin-top: 20px; }
+.signin { max-width: 512px; margin: 0 auto; padding: 96px 16px 32px; }
+.signin .panel { padding: 32px; }
+.signin p { margin-top: 12px; }
+.signin form { display: flex; gap: 8px; margin-top: 24px; }
 
 @media (max-width: 820px) {
   .page { padding: 0 16px; }
@@ -136,6 +137,8 @@ dialog p { margin-top: 12px; }
   td, tbody tr:last-child td { border: 0; padding: 0; }
   td:first-child ~ td { display: inline; color: var(--muted); font-size: 14px; font-weight: 400; }
   td:nth-child(2)::after { content: " · "; }
+  .signin { padding-top: 32px; }
+  .signin .panel { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }
 

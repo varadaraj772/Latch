@@ -37,10 +37,14 @@ function SignIn({ onDone }: { onDone: () => void }) {
   };
   return (
     <main className="signin">
-      <h1>Latch</h1>
-      <p>Enter the access key to see your events.</p>
-      <form onSubmit={submit}>
-        <label htmlFor="key" className="sr-only">
+      <div className="panel">
+        <h1>Latch</h1>
+        <p>
+          Latch saves the webhooks your services send, delivers them to your
+          apps, and tells you when one is not getting through.
+        </p>
+        <form onSubmit={submit}>
+          <label htmlFor="key" className="sr-only">
           Access key
         </label>
         <input
@@ -60,6 +64,10 @@ function SignIn({ onDone }: { onDone: () => void }) {
           {error}
         </p>
       )}
+        <p className="muted">
+          Reviewing this? The access key is in the submission message.
+        </p>
+      </div>
     </main>
   );
 }
