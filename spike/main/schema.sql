@@ -3,3 +3,4 @@ CREATE TABLE IF NOT EXISTS results (
   created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER,
   outcome TEXT, http_status INTEGER, detail TEXT
 );
+CREATE TABLE IF NOT EXISTS slow (run TEXT PRIMARY KEY);

@@ -89,6 +89,12 @@ The brief was added after plan revision 3 and research. None changes direction A
 | G8 | Raw sessions must be submitted; they contain the brief's text and email addresses | Redact both when exporting | 0.2 |
 | G9 | Long payloads and hundreds of events are not named in the screen plan | Pagination and a collapsible payload view, inside the UI hours | 0 |
 
+## Pending: delivery design ([ISOLATION.md](ISOLATION.md))
+
+| Options | Healthy p95 while another destination hangs | PO choice |
+|---|---|---|
+| (a) batch size 1 · (b) slow queue · (c) Durable Object per destination | 34-36 s · 6-20 s · 0.6-0.7 s | **Not yet chosen** (AI recommends c, which also removes Queues and changes D3) |
+
 ## Open
 
 - Workers Free or Paid. AI recommends starting on Free.

@@ -13,7 +13,7 @@ database_name = "latch-spike"
 database_id = "0a0f6cad-0f46-4606-89d3-344af056a656"
 
 [[queues.producers]]
-binding = "QUEUE"
+binding = "Q_BASE"
 queue = "latch-spike"
 
 [[queues.consumers]]
@@ -21,3 +21,32 @@ queue = "latch-spike"
 max_batch_size = 5
 max_batch_timeout = 1
 max_retries = 3
+
+[[queues.producers]]
+binding = "Q_ONE"
+queue = "latch-spike-one"
+
+[[queues.consumers]]
+queue = "latch-spike-one"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 3
+max_concurrency = 50
+
+[[queues.producers]]
+binding = "Q_SLOW"
+queue = "latch-spike-slow"
+
+[[queues.consumers]]
+queue = "latch-spike-slow"
+max_batch_size = 5
+max_batch_timeout = 1
+max_retries = 3
+
+[[durable_objects.bindings]]
+name = "DEST"
+class_name = "Destination"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Destination"]
