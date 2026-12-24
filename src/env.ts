@@ -8,6 +8,8 @@ export interface Env {
   PUBLIC_URL: string;
   /** Secret. Slack-compatible webhook; the sink stands in when unset. */
   ALERT_WEBHOOK_URL?: string;
+  /** IANA zone for times in messages; UTC when unset. */
+  DISPLAY_TIME_ZONE?: string;
   /** Secret. Required by every /api route. */
   ACCESS_KEY?: string;
   REQUEST_TIMEOUT_MS: string;

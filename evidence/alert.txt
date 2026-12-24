@@ -1,0 +1,13 @@
+event 0 202
+event 1 202
+event 2 202
+run alert-4768fd68 | incident seen after (s) 71
+{
+  "id": "6945afcb-debc-40cd-b9f4-fa1c6db78648",
+  "alert_state": "sent",
+  "alert_attempts": 1,
+  "alert_text": "Latch: Fulfilment app (simulator) needs you. 3 deliveries are affected (opened 2026-12-24 05:55 UTC). https://latch.varadaraj277-3b3.workers.dev/incidents/6945afcb-debc-40cd-b9f4-fa1c6db78648",
+  "alert_error": null,
+  "sent_after_ms": 0
+}
+recovered; open incidents now: 0

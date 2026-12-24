@@ -173,7 +173,7 @@ Later failures send no further alert.
 **Resolves** when every delivery in it has succeeded, directly or by replay. A later
 failure opens a new incident with a new alert.
 
-**Alert: sent at least once** per incident, as a Slack-compatible `{"text": ...}` POST
+**Messages: sent at least once**, one when an incident opens and one when it resolves, as a Slack-compatible `{"text": ...}` POST
 with destination, first failure, affected count and link. The URL is a Worker secret.
 It is sent after the incident commits and retried by the sweeper, honouring `Retry-After`
 ([Slack limits](https://docs.slack.dev/apis/web-api/rate-limits)), up to 5 attempts.

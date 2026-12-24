@@ -139,7 +139,22 @@ The PO also directed that spare time goes to design, not new features.
 
 | Options | Ordered by | PO choice |
 |---|---|---|
-| A. Logbook · B. Triage desk · C. Who is waiting | time · problem · customer | **Not yet chosen** |
+| A. Logbook · B. Triage desk · C. Who is waiting | time · problem · customer | **A, with a three-line summary** |
+
+PO conditions, carried over from the choice of product direction:
+
+- The customer lookup is at the top of home.
+- One clear action per line.
+- All current problems are visible on a phone's first screen.
+- The all-clear state is useful.
+
+The summary was the AI's proposed fix for A's weakness on a phone.
+
+## Alert wording and secrecy (PO, 2026-12-24)
+
+- Store, return and log only an alert error's type, never its message (the AI found the risk; the PO asked for the fix and a test).
+- The alert says what is failing and how, how many events, that Latch holds them and until when, and what to do. A short message follows when the incident resolves, if the first was delivered.
+- Times in messages use one configured zone (`DISPLAY_TIME_ZONE`; AI set Asia/Kolkata).
 
 ## Open
 

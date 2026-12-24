@@ -92,6 +92,27 @@ describe("incidents and alerts", () => {
     expect(detail.counts.affected).toBe(10);
   });
 
+  it("says what broke, how much, how long it is kept and what to do, then that it ended", async () => {
+    const { destination } = await outage(3, "standard");
+    await age(destination, 20 * 60_000);
+    await probe(destination, 1);
+    const [open] = await incidentsFor(destination);
+    const about = async () => (await sentAlerts()).filter((text) => text.includes(open!.id));
+
+    expect((await about())[0]).toMatch(
+      new RegExp(
+        `^Latch: ${destination} has answered 500 since \\d\\d:\\d\\d\\. 3 events affected\\. ` +
+          "Latch is holding them, the oldest until \\w{3},? \\d\\d:\\d\\d\\. Fix the app and they send by themselves\\.",
+      ),
+    );
+    await setMode(destination, "ok");
+    await probe(destination, 1);
+    await until(async () => (await about()).length === 2);
+    expect((await about())[1]).toContain("is receiving again. All 3 events affected are delivered.");
+    await sweep(env);
+    expect(await about()).toHaveLength(2);
+  });
+
   it("resolves by itself when the destination comes back", async () => {
     const { destination } = await outage(4);
     await age(destination, 2 * 60_000);
@@ -103,6 +124,8 @@ describe("incidents and alerts", () => {
 
   it("retries a failed alert and reports it after five tries", async () => {
     const destination = await addDestination([], "ok");
+    // Still failing, so the incident stays open long enough to be announced.
+    await env.DB.prepare("UPDATE destinations SET failing_since = ? WHERE id = ?").bind(Date.now(), destination).run();
     const broken = { ...env, ALERT_WEBHOOK_URL: "http://alerts.test/broken" };
     let now = Date.now();
     await env.DB.prepare("INSERT INTO incidents (id, destination_id, opened_at, alert_next_at) VALUES (?, ?, ?, ?)")
