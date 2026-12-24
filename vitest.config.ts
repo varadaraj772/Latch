@@ -6,6 +6,31 @@ const alerts: string[] = [];
 const received: Record<string, string | null>[] = [];
 
 // Stands in for the receiving app (mode in the query string) and for the alert channel.
+/** 250 events, one a minute back from the asked-for end, paged as Stripe pages them. */
+function fakeStripe(url: URL, authorization: string) {
+  const key = atob(authorization.replace("Basic ", "")).replace(/:$/, "");
+  const status = Number(key.match(/status(\d+)/)?.[1]);
+  if (status)
+    return Response.json(
+      { error: { message: `Invalid API Key provided: ${key}` } },
+      { status },
+    );
+  const end = Number(url.searchParams.get("created[lte]"));
+  const limit = Number(url.searchParams.get("limit"));
+  const after = url.searchParams.get("starting_after");
+  const start = after ? Number(after.split("_").at(-1)) + 1 : 0;
+  const data = [];
+  for (let i = start; i < Math.min(250, start + limit); i++)
+    data.push({
+      id: `evt_fake_${i}`,
+      object: "event",
+      type: i % 2 ? "invoice.paid" : "payment_intent.succeeded",
+      created: end - 60 * (i + 1),
+      data: { object: { object: "charge", customer: "cus_fake" } },
+    });
+  return Response.json({ object: "list", data, has_more: start + limit < 250 });
+}
+
 async function receiver(request: {
   url: string;
   method: string;
@@ -19,6 +44,11 @@ async function receiver(request: {
     alerts.push((JSON.parse(await request.text()) as { text: string }).text);
     return new Response("ok");
   }
+  if (new URL(request.url).hostname === "api.stripe.com")
+    return fakeStripe(
+      new URL(request.url),
+      request.headers.get("authorization") ?? "",
+    );
   if (new URL(request.url).pathname === "/log") return Response.json(received);
   received.push(
     Object.fromEntries(

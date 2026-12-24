@@ -15,6 +15,8 @@ export interface Env {
   REQUEST_TIMEOUT_MS: string;
   /** Sample events the playground may send in one UTC day. */
   PLAYGROUND_DAILY_CAP: string;
+  /** Secret. A restricted Stripe test key that can only read events. */
+  STRIPE_API_KEY?: string;
   /** Source signing secrets are looked up by the name stored on the source. */
   [secretName: string]: unknown;
 }

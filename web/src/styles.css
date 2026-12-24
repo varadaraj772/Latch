@@ -685,6 +685,33 @@ select {
   }
 }
 
+/* Check Stripe */
+.check-form fieldset {
+  margin-top: 0;
+}
+.check-form .filters {
+  margin: 12px 0 0;
+}
+.check input[type="radio"] {
+  accent-color: var(--ink);
+}
+.missing li {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.missing small {
+  display: block;
+  color: var(--muted);
+}
+.panel > fieldset + p,
+.panel > details {
+  margin-top: 12px;
+}
+.panel > .button {
+  margin-top: 12px;
+}
+
 /* Try it */
 h3 {
   margin: 0;

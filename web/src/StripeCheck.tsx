@@ -1,0 +1,301 @@
+/** Find the events Stripe made that Latch never got, and import them. */
+import { useState, type SubmitEvent } from "react";
+import { api, type StripeImport, type StripePreview } from "./api";
+import { BackHome, ConfirmButton, Link, count, time, useResource } from "./ui";
+import { Status } from "./words";
+
+/** Enough for 1,000 events; more than that wants a narrower window. */
+const MOST_PAGES = 10;
+
+interface Asked {
+  practice: boolean;
+  from: number;
+  to: number;
+}
+interface Found {
+  asked: Asked;
+  listed: number;
+  missing: StripePreview["missing"];
+}
+
+/** For a date and time field, in the browser's own zone. */
+const field = (at: number) =>
+  new Date(at - new Date(at).getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+
+const message = (cause: unknown) =>
+  cause instanceof Error ? cause.message : "That did not work.";
+
+export function StripeCheckScreen({ onDenied }: { onDenied: () => void }) {
+  const status = useResource<{ keySet: boolean }>(
+    "/stripe-check",
+    undefined,
+    onDenied,
+  );
+  const keySet = status.data?.keySet ?? false;
+  const [mode, setMode] = useState<"stripe" | "practice">();
+  const practice = (mode ?? (keySet ? "stripe" : "practice")) === "practice";
+  const [now] = useState(() => Date.now());
+  const [from, setFrom] = useState(() => field(now - 6 * 3_600_000));
+  /** Empty means up to now. */
+  const [to, setTo] = useState("");
+
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [found, setFound] = useState<Found>();
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const [done, setDone] = useState("");
+
+  const clear = () => {
+    setFound(undefined);
+    setDone("");
+    setError("");
+  };
+
+  const check = async (e: SubmitEvent) => {
+    e.preventDefault();
+    clear();
+    const asked = {
+      practice,
+      from: new Date(from).getTime(),
+      to: to ? new Date(to).getTime() : Date.now(),
+    };
+    const result: Found = { asked, listed: 0, missing: [] };
+    try {
+      let after: string | null = null;
+      let pages = 0;
+      do {
+        setBusy(`Checked ${result.listed} events so far…`);
+        const page: StripePreview = await api("/stripe-check/preview", {
+          ...asked,
+          ...(after && { after }),
+        });
+        result.listed += page.listed;
+        result.missing.push(...page.missing);
+        after = page.next;
+      } while (after && ++pages < MOST_PAGES);
+      if (after)
+        setError(
+          `Only the newest ${result.listed} were checked. Choose a shorter time to see the rest.`,
+        );
+      setUnticked([]);
+      setFound(result);
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const types = [...new Set(found?.missing.map((m) => m.type))].sort();
+  const chosen = found?.missing.filter((m) => !unticked.includes(m.type)) ?? [];
+
+  const run = async () => {
+    if (!found) return;
+    const wanted = types.filter((t) => !unticked.includes(t));
+    const total = chosen.length;
+    let imported = 0;
+    let had = 0;
+    clear();
+    try {
+      let after: string | null = null;
+      do {
+        setBusy(`Imported ${imported} of ${total}…`);
+        const page: StripeImport = await api("/stripe-check/import", {
+          ...found.asked,
+          types: wanted,
+          ...(after && { after }),
+        });
+        imported += page.imported;
+        had += page.had;
+        after = page.next;
+        if (page.stopped) setError(page.stopped);
+      } while (after);
+    } catch (cause) {
+      setError(
+        `${message(cause)} What was imported is saved; check again to finish.`,
+      );
+    } finally {
+      setBusy("");
+      setDone(
+        `Imported ${count(imported, "event")}.${had ? ` Latch already had ${had}.` : ""}`,
+      );
+    }
+  };
+
+  return (
+    <>
+      <BackHome />
+      <div className="headline">
+        <h1 tabIndex={-1}>Check Stripe for missed events</h1>
+        <p>
+          Latch compares Stripe’s list of events with what it has saved. Nothing
+          is imported until you say so.
+        </p>
+      </div>
+
+      <form className="panel check-form" onSubmit={(e) => void check(e)}>
+        <fieldset onChange={clear}>
+          <legend>Where to look</legend>
+          <label className="check">
+            <input
+              type="radio"
+              name="mode"
+              checked={!practice}
+              disabled={!keySet}
+              onChange={() => setMode("stripe")}
+            />
+            <span>
+              Your Stripe test account
+              {status.data && !keySet && " (no key is set up on this server)"}
+            </span>
+          </label>
+          <label className="check">
+            <input
+              type="radio"
+              name="mode"
+              checked={practice}
+              onChange={() => setMode("practice")}
+            />
+            <span>Practice: made-up events, no Stripe account needed</span>
+          </label>
+        </fieldset>
+        <div className="filters">
+          <label className="field">
+            <span>From</span>
+            <input
+              type="datetime-local"
+              required
+              value={from}
+              min={field(now - 30 * 24 * 3_600_000)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                clear();
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>Until (empty means now)</span>
+            <input
+              type="datetime-local"
+              value={to}
+              onChange={(e) => {
+                setTo(e.target.value);
+                clear();
+              }}
+            />
+          </label>
+          <button className="button primary" disabled={!!busy}>
+            Check
+          </button>
+        </div>
+      </form>
+
+      <p className="result" role="status">
+        {busy || done}
+      </p>
+      {error && (
+        <p className="red" role="alert">
+          {error}
+        </p>
+      )}
+      {done && (
+        <p>
+          <Link to="/events">See them in Events</Link>
+        </p>
+      )}
+
+      {found && (
+        <section className="panel" aria-labelledby="found">
+          {found.asked.practice && (
+            <Status icon="alert" tone="amber">
+              Practice: these events are made up
+            </Status>
+          )}
+          <h2 id="found">
+            {found.missing.length
+              ? `Latch does not have ${count(found.missing.length, "event")}`
+              : "Latch is not missing anything here"}
+          </h2>
+          <p>
+            {found.asked.practice ? "The practice list" : "Stripe"} has{" "}
+            {count(found.listed, "event")} in this time. Latch already has{" "}
+            {found.listed - found.missing.length}.
+          </p>
+          {found.missing.length > 0 && (
+            <>
+              <fieldset>
+                <legend>Which kinds to import</legend>
+                {types.map((type) => (
+                  <label key={type} className="check">
+                    <input
+                      type="checkbox"
+                      checked={!unticked.includes(type)}
+                      onChange={(e) =>
+                        setUnticked(
+                          e.target.checked
+                            ? unticked.filter((t) => t !== type)
+                            : [...unticked, type],
+                        )
+                      }
+                    />
+                    <span>
+                      {type} (
+                      {found.missing.filter((m) => m.type === type).length})
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              {!found.asked.practice && (
+                <p className="muted">
+                  Stripe lists every kind of event on your account, including
+                  kinds your webhook may not ask for. Their data is as Stripe’s
+                  API version at the time wrote it.
+                </p>
+              )}
+              <details>
+                <summary>
+                  See the {chosen.length > 50 ? "newest 50" : "list"}
+                </summary>
+                <ul className="missing">
+                  {chosen.slice(0, 50).map((m) => (
+                    <li key={m.id}>
+                      <b>{m.type}</b>
+                      <small>
+                        {time(m.created)} · {m.id}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              {chosen.length > 0 && (
+                <ConfirmButton
+                  label={`Import ${count(chosen.length, "event")}`}
+                  confirmLabel="Import"
+                  title={`Import ${count(chosen.length, "event")}?`}
+                  className="button primary"
+                  onConfirm={() => {
+                    void run();
+                  }}
+                >
+                  <p>
+                    Latch saves them and sends them on to{" "}
+                    {found.asked.practice
+                      ? "the practice apps only"
+                      : "the apps that get Stripe events"}
+                    .
+                  </p>
+                  <p>
+                    Newer events may have arrived since. Your app should check
+                    the order as it is now before changing it.
+                  </p>
+                </ConfirmButton>
+              )}
+            </>
+          )}
+        </section>
+      )}
+    </>
+  );
+}

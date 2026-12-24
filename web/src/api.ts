@@ -62,6 +62,8 @@ export type {
   Practice,
   Problem,
   SampleSent,
+  StripeImport,
+  StripePreview,
   Setup,
   Subject,
 } from "../../src/api-types";

@@ -5,6 +5,7 @@ import type { Env } from "./env";
 import { SAMPLE_PROVIDERS, behave, practice, sendSample } from "./playground";
 import * as queries from "./queries";
 import { setup } from "./setup";
+import { stripeCheck } from "./stripe-api";
 import { REPLAY_LIMIT, replayDelivery, replayIncident } from "./replay";
 import { wake } from "./wake";
 
@@ -28,6 +29,7 @@ api.use("*", async (c, next) => {
 });
 
 api.route("/setup", setup);
+api.route("/stripe-check", stripeCheck);
 
 const filters = z.object({
   customer: z.string().max(200).optional(),

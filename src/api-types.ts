@@ -258,3 +258,20 @@ export interface Created {
   secret: string | null;
   ingest_url: string | null;
 }
+
+/** POST /api/stripe-check/preview: one page of Stripe's list. */
+export interface StripePreview {
+  listed: number;
+  missing: { id: string; type: string; created: number }[];
+  /** Pass as `after` for the next page; null at the end. */
+  next: string | null;
+}
+
+/** POST /api/stripe-check/import: one page imported. */
+export interface StripeImport {
+  imported: number;
+  had: number;
+  next: string | null;
+  /** Why it stopped early, or null. */
+  stopped: string | null;
+}

@@ -85,13 +85,13 @@ async function sample(provider: SampleProvider, secret: string, now: number) {
 }
 
 /** The free plan's database writes are shared with real webhooks, so samples are rationed. */
-const dailyCap = (env: Env) => Number(env.PLAYGROUND_DAILY_CAP);
+export const dailyCap = (env: Env) => Number(env.PLAYGROUND_DAILY_CAP);
 
 /** The limit starts again at midnight UTC, when the database's own allowance does. */
 const resetsAt = (now: number) => Date.parse(utcDay(now)) + 24 * 3_600_000;
 
 /** Counts one sample against today. One statement, so two requests cannot both take the last. */
-async function takeSample(db: D1Database, cap: number, now: number) {
+export async function takeSample(db: D1Database, cap: number, now: number) {
   const taken = await db
     .prepare(
       `INSERT INTO playground_days (day, sent) SELECT ?1, 1 WHERE ?2 > 0
@@ -102,7 +102,7 @@ async function takeSample(db: D1Database, cap: number, now: number) {
   return !!taken;
 }
 
-function usedUp(env: Env, now: number) {
+export function usedUp(env: Env, now: number) {
   const at = new Intl.DateTimeFormat("en-GB", {
     timeZone: env.DISPLAY_TIME_ZONE || "UTC",
     hour: "2-digit",

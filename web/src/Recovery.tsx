@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { Link } from "./ui";
 
 interface Provider {
   id: string;
@@ -21,6 +22,10 @@ const PROVIDERS: Provider[] = [
     id: "stripe",
     name: "Stripe",
     steps: [
+      <>
+        <Link to="/stripe-check">Let Latch check Stripe for you</Link>: it lists
+        what it does not have and imports it. Or do it by hand:
+      </>,
       <>
         Find events Stripe could not deliver: list events with{" "}
         <code>delivery_success=false</code> for the hours you missed. Stripe

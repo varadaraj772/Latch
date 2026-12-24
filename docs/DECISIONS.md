@@ -235,3 +235,14 @@ Filters by status (Not sent, Waiting, Sent) and app, kept in the address so Back
 ## webhook-id is stable across "Send again" (2026-12-24)
 
 **AI error, found while the PO asked for proof.** `webhook-id` was the delivery's ID. Retries kept it, but "Send again" makes a new delivery, so it changed, while the plan told apps to deduplicate on it. It is now the first delivery's ID for that event and app. The dialog says the app can tell it is a repeat.
+
+## Check Stripe for missed events (2026-12-24)
+
+PO asked, with a two-hour limit. Checked against Stripe's docs: [List Events](https://docs.stripe.com/api/events/list) returns up to 100 a page, pages with `starting_after`, and goes back 30 days.
+
+- **Missing means Latch has no event with that Stripe ID.** `delivery_success` is not used: it describes delivery to any endpoint, not to Latch.
+- **The browser never supplies event data.** Import lists the page again on the server and saves what is missing, ten events per request to stay within the free plan's queries.
+- **Stripe lists every event type on the account**, so she ticks which types to import.
+- **Only a restricted test key** (`rk_test_`, Events read, Worker secret `STRIPE_API_KEY`) is used; any other is ignored. Errors are worded from the status code, as Stripe's messages can quote the key.
+- **Practice mode** differs only in where the list comes from. It delivers to practice apps only and counts against the sample limit.
+- **Limits:** imported data is rendered with the API version from when the event was created, which may differ from her webhook's. Events Stripe failed to create are not listed. 1,000 events per check.

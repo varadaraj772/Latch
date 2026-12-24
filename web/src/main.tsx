@@ -12,6 +12,7 @@ import { EventsScreen } from "./Events";
 import { HomeScreen } from "./Home";
 import { RecoveryScreen } from "./Recovery";
 import { SetupScreen } from "./Setup";
+import { StripeCheckScreen } from "./StripeCheck";
 import { TryScreen } from "./Try";
 import { ConfirmButton, Link } from "./ui";
 import "@fontsource/ibm-plex-sans/latin-400.css";
@@ -163,6 +164,8 @@ function App() {
           <RecoveryScreen />
         ) : pathname === "/try" ? (
           <TryScreen onDenied={signOut} />
+        ) : pathname === "/stripe-check" ? (
+          <StripeCheckScreen onDenied={signOut} />
         ) : pathname === "/setup" ? (
           <SetupScreen onDenied={signOut} />
         ) : pathname === "/events" ? (

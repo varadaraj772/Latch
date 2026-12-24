@@ -176,6 +176,14 @@ export function EventScreen({
   const app = (deliveryId: string) =>
     deliveries.find((d) => d.id === deliveryId)?.destination_name ?? "The app";
   const size = new Blob([event.body]).size;
+  const headers = JSON.parse(event.headers_json) as Record<string, string>;
+  const imported = headers["latch-imported-from"];
+  const arrived =
+    imported === "practice"
+      ? "Imported in practice mode (made up)"
+      : imported
+        ? "Imported from Stripe’s event list"
+        : `Arrived from ${sourceName(event.source)}`;
 
   return (
     <>
@@ -232,9 +240,10 @@ export function EventScreen({
           <li className="grey">
             <Icon name="working" />
             <div>
-              <b>Arrived from {sourceName(event.source)}</b>
+              <b>{arrived}</b>
               <small>
-                {time(event.received_at)} · saved before Latch replied
+                {time(event.received_at)}
+                {!imported && " · saved before Latch replied"}
                 {event.duplicate_count > 0 &&
                   ` · sent ${count(event.duplicate_count, "more time", "more times")} by ${sourceName(event.source)}`}
               </small>
@@ -284,9 +293,7 @@ export function EventScreen({
           <summary>Technical details</summary>
           <pre>
             {`Latch ID: ${event.id}\n${sourceName(event.source)} ID: ${event.provider_event_id ?? "none"}\n\n`}
-            {Object.entries(
-              JSON.parse(event.headers_json) as Record<string, string>,
-            )
+            {Object.entries(headers)
               .map(([k, v]) => `${k}: ${v}`)
               .join("\n")}
           </pre>

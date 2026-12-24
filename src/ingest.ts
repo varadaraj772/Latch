@@ -1,7 +1,13 @@
 /** Accepts a webhook. Nothing is acknowledged until the event and its deliveries are committed. */
 import type { Context } from "hono";
 import type { Env } from "./env";
-import { describe, genericConfig, verify, type Provider } from "./providers";
+import {
+  describe,
+  genericConfig,
+  verify,
+  type Described,
+  type Provider,
+} from "./providers";
 import { wake } from "./wake";
 
 export const MAX_BODY_BYTES = 512 * 1024;
@@ -118,12 +124,28 @@ export async function accept(
     return reject("bad_signature", 401, "Signature did not match");
   }
 
-  const { providerEventId, type, subject } = describe(
-    source.provider,
-    config,
-    headers,
+  return save(env, waitUntil, source, {
+    ...describe(source.provider, config, headers, body),
+    headers: storedHeaders(headers),
     body,
-  );
+    now,
+    practiceOnly,
+  });
+}
+
+/** Commits an event already known to be genuine, and its deliveries. */
+export async function save(
+  env: Env,
+  waitUntil: (work: Promise<unknown>) => void,
+  source: Source,
+  event: Described & {
+    headers: string;
+    body: string;
+    now: number;
+    practiceOnly: boolean;
+  },
+): Promise<Result> {
+  const { providerEventId, type, subject, body, now, practiceOnly } = event;
   const eventId = crypto.randomUUID();
   // One transaction: the event, a delivery per route, and the duplicate counter.
   const [, deliveries, duplicate] = await env.DB.batch<{
@@ -140,7 +162,7 @@ export async function accept(
       source.id,
       providerEventId,
       type,
-      storedHeaders(headers),
+      event.headers,
       body,
       now,
       subject?.kind ?? null,
