@@ -59,6 +59,7 @@ export type {
   Home,
   Incident,
   Message,
+  Outage,
   Practice,
   Problem,
   SampleSent,

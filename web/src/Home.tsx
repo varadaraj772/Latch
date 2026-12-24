@@ -8,6 +8,7 @@ import {
   type Destination,
   type Home,
   type Incident,
+  type Outage,
   type Problem,
   type Subject,
 } from "./api";
@@ -168,6 +169,12 @@ function headline(
 ): { title: string; text: ReactNode } {
   const first = items[0];
   if (!first) {
+    if (home.outages.length) {
+      return {
+        title: "Latch may have been down",
+        text: "Events sent to it then may be missing.",
+      };
+    }
     if (home.settling.length) {
       const d = home.settling[0]!;
       return {
@@ -663,6 +670,88 @@ function PausedCard({
   );
 }
 
+/** Says what may be missing and what to do. It never says everything is back. */
+function OutageCard({
+  outage: o,
+  onChange,
+}: {
+  outage: Outage;
+  onChange: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const dismiss = async () => {
+    setBusy(true);
+    try {
+      await api(`/outages/${o.id}/dismiss`, {});
+      onChange();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "It was not dismissed.",
+      );
+      setBusy(false);
+    }
+  };
+  const checkPath = `/stripe-check?from=${o.started_at}&to=${o.ended_at}`;
+  const missing = o.stripe_missing;
+  return (
+    <Card
+      id={`outage-${o.id}`}
+      tone="amber"
+      icon="alert"
+      title="Events may be missing"
+      state={`${time(o.started_at)} to ${time(o.ended_at)}`}
+    >
+      <p>
+        Latch’s regular check did not run for{" "}
+        {minutes(o.ended_at - o.started_at)}, so it may have been down.
+      </p>
+      {missing === null ? (
+        <p>
+          <b>Stripe has not been checked.</b>{" "}
+          <Link to={checkPath}>Check Stripe for that time</Link>
+        </p>
+      ) : (
+        <p>
+          <b>
+            {missing
+              ? `Latch may be missing ${o.stripe_more ? "at least " : ""}${count(missing, "Stripe event")}.`
+              : "Stripe listed nothing from then that Latch does not have."}
+          </b>{" "}
+          Checked at {time(o.stripe_checked_at!)}. Nothing has been imported.{" "}
+          <Link to={checkPath}>
+            {missing ? "Review and import" : "Check Stripe again"}
+          </Link>
+        </p>
+      )}
+      <p>
+        GitHub and Shopify are not checked for you. See the steps for{" "}
+        <Link to="/recovery#github">GitHub</Link> and{" "}
+        <Link to="/recovery#shopify">Shopify</Link>.
+      </p>
+      {o.alert_state !== "sent" && (
+        <p className="muted">
+          {o.alert_state === "failed" ? "Alert failed." : "Alert waiting."}
+        </p>
+      )}
+      <div className="actions">
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => void dismiss()}
+        >
+          {busy ? "Dismissing…" : "Dismiss"}
+        </button>
+      </div>
+      {error && (
+        <p className="red" role="alert">
+          {error}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function Overview({
   lookup,
   onDenied,
@@ -725,6 +814,9 @@ function Overview({
       <Headline title={title}>{text}</Headline>
       {lookup}
       {error && <Failed error={error} retry={reload} stale />}
+      {data.outages.map((outage) => (
+        <OutageCard key={outage.id} outage={outage} onChange={reload} />
+      ))}
       {items.length > 0 ? (
         <div className={`cards ${main.length ? "split" : ""}`}>
           {main.length > 0 && <div>{main.map(card)}</div>}

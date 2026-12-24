@@ -259,3 +259,11 @@ I offered two home screens built around an outage timeline ([signal band](design
 - **Where a mockup left out something the app already did, it was kept**: warnings, the address of a source, "Can't be removed", the untested-Stripe notice.
 
 As built: home on [a laptop](design/final-home-laptop.png) and [a phone](design/final-home-phone.png), drawn from made-up responses to show two apps down; and [one event's page](design/final-event-page.png), from the live site.
+
+## Outage detection (2026-12-24)
+
+Added at the PO's request, after the features had been closed. The cron records a heartbeat; a gap over five minutes is saved as a window, alerted once, and shown on Home until dismissed.
+
+- **It says "may be missing"**, never that something is lost or all is back. A late cron is not proof that receiving stopped.
+- **Stripe is checked automatically only with a real key**, to count, never to import. Practice mode never runs by itself, and the link from the notice does not pre-select it.
+- **Not covered:** receiving that fails while the cron still runs.

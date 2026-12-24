@@ -32,7 +32,15 @@ tested with requests signed the way their documentation describes.
   Alerts can repeat too.
 - Order of delivery is not guaranteed.
 - Sending many events again is not paced.
-- Latch cannot detect its own downtime.
+- **Outage detection only watches the cron.** Every run records a heartbeat,
+  and a gap of more than five minutes is reported as a time Latch may have been
+  down. It does not catch receiving failing while the cron still runs, and it
+  says nothing while Latch is still down. A delayed cron can report a time when
+  receiving was fine.
+- **The automatic Stripe check after an outage is untested against a real
+  account**, like the manual one. It runs once, when the outage is noticed. It
+  reads at most 500 events, and what Stripe sends again by itself afterwards
+  can make its count too high.
 - An app that answers slowly but successfully is not limited.
 - The free plan allows about 1,300 events a day with three apps.
 - Not tested on a real phone or with a screen reader.

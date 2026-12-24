@@ -18,6 +18,14 @@ interface Found {
   missing: StripePreview["missing"];
 }
 
+/** The times named in the link from an outage notice, if this is one. */
+function linked() {
+  const query = new URLSearchParams(location.search);
+  const from = Number(query.get("from"));
+  const to = Number(query.get("to"));
+  return from > 0 && to > from ? { from, to } : null;
+}
+
 /** For a date and time field, in the browser's own zone. */
 const field = (at: number) =>
   new Date(at - new Date(at).getTimezoneOffset() * 60_000)
@@ -34,12 +42,18 @@ export function StripeCheckScreen({ onDenied }: { onDenied: () => void }) {
     onDenied,
   );
   const keySet = status.data?.keySet ?? false;
-  const [mode, setMode] = useState<"stripe" | "practice">();
+  const [outage] = useState(linked);
+  // A real outage is never filled in with practice mode: she has to pick it.
+  const [mode, setMode] = useState<"stripe" | "practice" | undefined>(
+    outage ? "stripe" : undefined,
+  );
   const practice = (mode ?? (keySet ? "stripe" : "practice")) === "practice";
   const [now] = useState(() => Date.now());
-  const [from, setFrom] = useState(() => field(now - 6 * 3_600_000));
+  const [from, setFrom] = useState(() =>
+    field(outage?.from ?? now - 6 * 3_600_000),
+  );
   /** Empty means up to now. */
-  const [to, setTo] = useState("");
+  const [to, setTo] = useState(() => (outage ? field(outage.to + 59_999) : ""));
 
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -201,7 +215,10 @@ export function StripeCheckScreen({ onDenied }: { onDenied: () => void }) {
                 </label>
               </div>
               <div className="actions">
-                <button className="button primary" disabled={!!busy}>
+                <button
+                  className="button primary"
+                  disabled={!!busy || (!practice && !keySet)}
+                >
                   Check
                 </button>
               </div>

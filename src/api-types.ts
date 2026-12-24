@@ -90,9 +90,23 @@ export interface AlertRecord {
   all_clear: Message | null;
 }
 
+/** A time Latch may have been down, until she dismisses it. */
+export interface Outage {
+  id: string;
+  started_at: number;
+  ended_at: number;
+  /** Null when Stripe has not been checked for this time. */
+  stripe_checked_at: number | null;
+  stripe_missing: number | null;
+  /** 1 when there were more events than were looked through. */
+  stripe_more: number;
+  alert_state: "pending" | "sent" | "failed";
+}
+
 /** GET /api/home */
 export interface Home {
   now: number;
+  outages: Outage[];
   problems: Problem[];
   settling: Destination[];
   paused: Destination[];

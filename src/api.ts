@@ -62,6 +62,16 @@ api.post("/destinations/:id/paused", async (c) => {
   return c.json({ paused: body.data.paused });
 });
 
+api.post("/outages/:id/dismiss", async (c) => {
+  const found = await c.env.DB.prepare(
+    "UPDATE outages SET dismissed_at = COALESCE(dismissed_at, ?) WHERE id = ? RETURNING id",
+  )
+    .bind(Date.now(), c.req.param("id"))
+    .first();
+  if (!found) return c.json({ error: "No such notice" }, 404);
+  return c.json({ dismissed: true });
+});
+
 api.get("/playground", async (c) => c.json(await practice(c.env)));
 
 api.post("/playground/events", async (c) => {

@@ -1,5 +1,6 @@
 /** Read models for the screens. Counts are of records; nothing here claims a number of people. */
 import type {
+  Outage,
   Attempt,
   Counts,
   Delivery,
@@ -104,7 +105,7 @@ export async function home(
   db: D1Database,
   now = Date.now(),
 ): Promise<Omit<Home, "alert_channel">> {
-  const [open, destinations, rejections, sources] = await db.batch([
+  const [open, destinations, rejections, sources, outages] = await db.batch([
     db.prepare(
       `SELECT i.id, i.destination_id, i.opened_at, i.alert_state, i.alerted_at, x.name, x.failing_since,
          x.retry_profile, ${COUNTS},
@@ -135,6 +136,10 @@ export async function home(
     db.prepare(
       `SELECT name, provider, (SELECT MAX(received_at) FROM events WHERE source_id = sources.id) AS last_event_at
        FROM sources WHERE removed_at IS NULL ORDER BY name`,
+    ),
+    db.prepare(
+      `SELECT id, started_at, ended_at, stripe_checked_at, stripe_missing, stripe_more, alert_state
+       FROM outages WHERE dismissed_at IS NULL ORDER BY ended_at DESC`,
     ),
   ]);
 
@@ -188,6 +193,7 @@ export async function home(
   const dayAgo = now - 24 * 3_600_000;
   return {
     now,
+    outages: outages!.results as Outage[],
     problems,
     alerts: await alerts(db),
     // Failing, but not for long enough to be a problem yet.

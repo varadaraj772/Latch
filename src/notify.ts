@@ -61,12 +61,12 @@ export async function sendNotices(env: Env, now: number) {
         .first();
       if (!claimed) continue;
       const text = `${await compose(env, kind, due)}\n${env.PUBLIC_URL}/incidents/${due.id}`;
-      await post(env, kind, due, text, now);
+      await send(env, kind, due, text, now);
     }
   }
 }
 
-function clock(env: Env, at: number, withDay = false) {
+export function clock(env: Env, at: number, withDay = false) {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: env.DISPLAY_TIME_ZONE || "UTC",
     weekday: withDay ? "short" : undefined,
@@ -75,7 +75,7 @@ function clock(env: Env, at: number, withDay = false) {
   }).format(at);
 }
 
-const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
+export const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
 
 /** Short enough to read on a lock screen: what broke, how much, what Latch is doing, what to do. */
 async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
@@ -128,9 +128,10 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   return `Latch: ${due.name} ${how} since ${clock(env, due.failing_since)}. ${events(affected)} affected. ${keeping}`;
 }
 
-async function post(env: Env, kind: Kind, due: Due, text: string, now: number) {
+/** One try at the alert channel, and how long to leave it if it failed. */
+export async function post(env: Env, text: string, tries: number) {
   let error: string | null = null;
-  let retryAfterMs = 30_000 * 2 ** due.tries;
+  let retryAfterMs = 30_000 * 2 ** tries;
   try {
     const response = await fetch(
       env.ALERT_WEBHOOK_URL || `${env.SINK_URL}/receive?mode=ok`,
@@ -151,6 +152,11 @@ async function post(env: Env, kind: Kind, due: Due, text: string, now: number) {
   } catch (cause) {
     error = cause instanceof Error ? cause.name : "UnknownError";
   }
+  return { error, retryAfterMs };
+}
+
+async function send(env: Env, kind: Kind, due: Due, text: string, now: number) {
+  const { error, retryAfterMs } = await post(env, text, due.tries);
 
   const column = KINDS[kind];
   const state = !error ? "sent" : due.tries + 1 >= TRIES ? "failed" : "pending";
