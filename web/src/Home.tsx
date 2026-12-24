@@ -1,5 +1,5 @@
 /**
- * What needs her. A headline for the most serious problem, a picture of where events go,
+ * What needs her. A headline for the most serious problem, the apps that are fine,
  * then one card for each problem with the one thing to do about it.
  */
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
@@ -28,11 +28,12 @@ function Lookup({ term }: { term: string }) {
   );
 }
 
-function Headline({ title, children }: { title: string; children?: ReactNode }) {
+function Headline({ title, children, after }: { title: string; children?: ReactNode; after?: ReactNode }) {
   return (
     <div className="headline">
       <h1 tabIndex={-1}>{title}</h1>
       {children && <p>{children}</p>}
+      {after}
     </div>
   );
 }
@@ -108,87 +109,33 @@ function headline(home: Home, items: Item[]): { title: string; text: ReactNode }
 }
 
 // ---------------------------------------------------------------------------
-// The picture: who sends, Latch, and every app it sends to
+// The apps with nothing to fix
 
-interface AppState { icon: IconName; tone: Tone; word: string; detail?: string; card?: string }
+const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-function appState(items: Item[], d: Destination): AppState {
-  const item = items.find((i) => ("problem" in i ? i.problem.destination_id === d.id : i.kind === "paused" && i.app.id === d.id));
-  if (item && "problem" in item) {
-    const p = item.problem;
-    if (item.kind === "failing") return { icon: "failing", tone: "red", word: "failing", detail: p.waiting ? `${p.waiting} waiting` : `${p.needs_action} not sent`, card: item.id };
-    if (item.kind === "missed") return { icon: "failing", tone: "amber", word: "missed events", detail: `${p.needs_action} not sent`, card: item.id };
-    return { icon: "waiting", tone: "amber", word: "catching up", detail: `${p.waiting} waiting`, card: item.id };
-  }
-  if (d.paused) return { icon: "paused", tone: "amber", word: "paused", detail: `${d.waiting} waiting`, card: item?.id };
-  if (d.failing_since) return { icon: "waiting", tone: "amber", word: "retrying", detail: `${d.waiting} waiting` };
-  if (!d.last_delivered_at) return { icon: "waiting", tone: "grey", word: "nothing sent yet" };
-  return { icon: "working", tone: "green", word: "working", detail: items.length ? undefined : `last sent ${time(d.last_delivered_at)}` };
-}
-
-function Arrow() {
+/**
+ * One line naming the apps that are working. When nothing needs her, the rest are listed too,
+ * so that screen accounts for every app.
+ */
+function AppsNow({ home, items }: { home: Home; items: Item[] }) {
+  const carded = new Set(items.flatMap((i) => ("problem" in i ? [i.problem.destination_id] : i.kind === "paused" ? [i.app.id] : [])));
+  const apps = home.destinations.filter((d) => !carded.has(d.id) && !d.paused);
+  const line = (group: Destination[], icon: IconName, tone: Tone, one: string, many: string) =>
+    group.length > 0 && (
+      <li>
+        <Status icon={icon} tone={tone}>{names.format(group.map((d) => d.name))} {group.length === 1 ? one : many}</Status>
+      </li>
+    );
+  const working = apps.filter((d) => !d.failing_since && d.last_delivered_at);
+  const retrying = items.length ? [] : apps.filter((d) => d.failing_since);
+  const unused = items.length ? [] : apps.filter((d) => !d.failing_since && !d.last_delivered_at);
+  if (!working.length && !retrying.length && !unused.length) return null;
   return (
-    <svg className="arrow" viewBox="0 0 52 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-      <path d="M1 8h50M43 1l8 7-8 7" />
-    </svg>
-  );
-}
-
-const jump = (id: string) => {
-  const card = document.getElementById(id);
-  card?.scrollIntoView({ behavior: "smooth", block: "start" });
-  card?.focus({ preventScroll: true });
-};
-
-const SOURCE_ORDER = ["stripe", "shopify", "github"];
-const sourceRank = (name: string) => (SOURCE_ORDER.indexOf(name) + 1 || SOURCE_ORDER.length + 1);
-const TONE_ORDER: Tone[] = ["red", "amber", "grey", "green"];
-
-function Diagram({ home, items }: { home: Home; items: Item[] }) {
-  const sources = [...home.sources].sort((a, b) => sourceRank(a.name) - sourceRank(b.name));
-  // Apps in trouble first.
-  const apps = home.destinations
-    .map((d) => ({ d, state: appState(items, d) }))
-    .sort((a, b) => TONE_ORDER.indexOf(a.state.tone) - TONE_ORDER.indexOf(b.state.tone));
-  const refused = items.flatMap((i) => (i.kind === "refused" ? [i] : []));
-  const quiet = items.length === 0;
-  const notSaved = (i: (typeof refused)[number]) => `${sourceName(i.rejection.source)}: ${i.rejection.count} not saved`;
-  return (
-    <section className="panel diagram" aria-label="Where your events go">
-      <div className="from">
-        <ul>
-          {sources.map((s) => (
-            <li key={s.name}>
-              <b>{sourceName(s.name)}</b>
-              {quiet && <small>{s.last_event_at ? `last ${time(s.last_event_at)}` : "nothing yet"}</small>}
-            </li>
-          ))}
-        </ul>
-        {refused.map((i) => (
-          <button key={i.id} className="note-link amber" onClick={() => jump(i.id)}>
-            {i.rejection.count} {sourceName(i.rejection.source)} {i.rejection.count === 1 ? "request" : "requests"} not saved
-          </button>
-        ))}
-      </div>
-      <p className="columns" aria-hidden="true"><span>{sources.map((s) => sourceName(s.name)).join(", ")}</span><span>Your apps</span></p>
-      <Arrow />
-      <div className="hub">Latch</div>
-      <Arrow />
-      <ul className="to">
-        {apps.map(({ d, state }) => {
-          const label = (
-            <Status icon={state.icon} tone={state.tone}>
-              <span className="wide">{d.name}</span><span className="narrow">{shortName(d.name)}</span>: {state.word}
-              {state.detail && <span className={quiet ? "" : "wide"}>, {state.detail}</span>}
-            </Status>
-          );
-          return <li key={d.id}>{state.card ? <button className="note-link" onClick={() => jump(state.card!)}>{label}</button> : label}</li>;
-        })}
-        {refused.map((i) => (
-          <li key={i.id} className="narrow"><button className="note-link" onClick={() => jump(i.id)}><Status icon="refused" tone="amber">{notSaved(i)}</Status></button></li>
-        ))}
-      </ul>
-    </section>
+    <ul className="apps-now">
+      {line(working, "working", "green", "is working as normal.", "are working as normal.")}
+      {line(retrying, "waiting", "amber", "is being retried after errors.", "are being retried after errors.")}
+      {line(unused, "waiting", "grey", "has had nothing sent to it yet.", "have had nothing sent to them yet.")}
+    </ul>
   );
 }
 
@@ -382,10 +329,9 @@ function Overview({ lookup, onDenied }: { lookup: ReactNode; onDenied: () => voi
 
   return (
     <>
-      <Headline title={title}>{text}</Headline>
+      <Headline title={title} after={<AppsNow home={data} items={items} />}>{text}</Headline>
       {lookup}
       {error && <Failed error={error} retry={reload} stale />}
-      <Diagram home={data} items={items} />
       {items.length > 0 && (
         <div className={`cards ${main.length && side.length ? "split" : ""}`}>
           {main.length > 0 && <div>{main.map(card)}</div>}

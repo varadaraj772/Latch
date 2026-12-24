@@ -39,23 +39,12 @@ input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; background: 
 .button { min-height: 44px; padding: 8px 20px; background: var(--panel); border: 1px solid var(--ink); border-radius: 8px; font-weight: 600; }
 .button.primary { background: var(--ink); color: #fff; }
 .button.danger { background: var(--red); border-color: var(--red); color: #fff; }
-.note-link { padding: 4px 0; background: none; border: 0; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: transparent; }
-.note-link:hover { text-decoration-color: currentColor; }
-.note-link.amber { font-size: 14px; }
 
 .panel { background: var(--panel); border-radius: 12px; padding: 20px; border: 2px solid transparent; }
 .panel + .panel { margin-top: 16px; }
 
-.diagram { display: flex; align-items: center; gap: 22px; margin-bottom: 24px; }
-.from { min-width: 177px; }
-.from small { display: block; color: var(--muted); font-size: 13px; }
-.from li + li { margin-top: 4px; }
-.columns { display: none; }
-.arrow { width: 52px; flex: none; color: var(--muted); }
-.hub { flex: none; display: grid; place-items: center; width: 97px; height: 63px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 700; }
-.to { min-width: 0; }
-.to li { padding: 2px 0; }
-.to .note-link { padding: 2px 0; }
+.apps-now { margin-top: 12px; }
+.apps-now li + li { margin-top: 6px; }
 
 .cards.split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
 .card { padding: 24px; scroll-margin-top: 12px; margin-bottom: 16px; }
@@ -153,13 +142,7 @@ section.panel > p { margin-top: 10px; }
   h1 { font-size: 28px; }
   .headline p { font-size: 16px; }
   .lookup { position: static; max-width: none; margin-bottom: 16px; }
-  .wide { display: none; }
   .narrow { display: inline; }
-  li.narrow { display: list-item; }
-  .diagram { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin-bottom: 16px; padding: 14px; }
-  .from, .arrow { display: none; }
-  .columns { display: flex; grid-column: 1 / -1; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--muted); }
-  .hub { width: 61px; height: 47px; align-self: center; }
   .cards.split { display: block; }
   .card { padding: 18px; }
   .card h2 { font-size: 20px; }

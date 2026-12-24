@@ -194,3 +194,9 @@ Also: the earlier "plain CSS, mockup A" note still holds for plain CSS; the look
 The PO asked why it was a separate `recovery.html`. **There was no real reason.** The AI first wrote it as a static file because it was only text, then kept it that way out of habit, turning it into a second build entry to share the styles. It is now a screen in the React app, so it has the same header as everything else.
 
 One thing the old page did by accident was kept on purpose: the guide is **readable without signing in**, since it is generic provider instructions and may be wanted when something else is wrong. Signed-out visitors see the header without Sign out. `/recovery#stripe` opens a provider; old `/recovery.html` links still work.
+
+## Diagram removed from home (2026-12-24)
+
+**PO's call:** remove the senders → Latch → apps diagram, and put one line under the headline naming the apps that are working. This replaces the diagram from the sketches. With a made-up failing app, the first problem card moved up 134px on a laptop and 180px on a phone.
+
+Added by the AI: when nothing needs attention, apps that are retrying or have never been sent anything get their own line, so that screen still names every app. Home no longer shows when each sender last sent, or each app's last delivery time.
