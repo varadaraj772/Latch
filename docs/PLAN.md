@@ -1,6 +1,6 @@
-# Latch: build plan (revision 3)
+# Latch: build plan (revision 4)
 
-Dated 2026-12-24. Status: **direction A chosen**; gaps against the brief are open in DECISIONS.md.
+Dated 2026-12-24. Status: **approved; scaffold in progress**.
 Choices and their reasons are tracked in [DECISIONS.md](DECISIONS.md).
 
 ## 1. Promise and its limits
@@ -12,57 +12,53 @@ Latch cannot account for events it never accepted (section 7).
 
 ## 2. Architecture
 
-- Vite + React SPA, served as Worker static assets
-- One Worker: Hono API, ingestion, queue consumer, per-minute cron sweeper
-- A second small "sink" Worker that plays the receiving applications
-- D1 is the source of truth. Queues only wake the consumer and carry delivery IDs
-- Zod for validation, Vitest for tests
+- One Worker: Hono API, ingestion, per-minute cron sweeper, and the `Destination` Durable Object class
+- One Durable Object per destination does that destination's sending. No Queues
+- A second "sink" Worker plays the receiving applications
+- D1 is the only source of truth. An object holds no delivery data: it reads what is due from D1
+- Vite + React SPA as static assets; Zod; Vitest
 
 ```
-provider -> POST /in/:sourceToken
+provider -> POST /in/:token
               verify signature, enforce size limit
               one D1 batch: event + one delivery per route   <- commit
-              202, then publish delivery IDs
+              202, then wake each destination's object
                                |
-                             Queue -> consumer: claim -> POST -> record
-                               ^
-               cron, each minute: republish due or expired rows, send pending alerts
+        Destination object (one each): read due rows -> claim -> POST -> record
+              alarm: next retry or probe        ^
+                                                |
+              cron, each minute: wake any destination with due or expired rows
 ```
 
-Platform limits that shape this (Workers Free):
+A wake-up can be lost without losing a delivery: the row is still in D1 and the sweeper
+finds it within about a minute. The main Worker needs `global_fetch_strictly_public` to
+reach the sink ([spike](SPIKE.md)). Why objects and not queues: [ISOLATION.md](ISOLATION.md).
 
-| Limit | Effect |
+| Free limit | Effect |
 |---|---|
-| [10,000 queue operations/day](https://developers.cloudflare.com/queues/platform/pricing/) | About 3,300 deliveries/day |
-| [24 h queue retention](https://developers.cloudflare.com/queues/platform/limits/) | The queue cannot be the record |
+| [100,000 Durable Object requests/day and 13,000 GB-s/day](https://developers.cloudflare.com/durable-objects/platform/pricing/) | See "Hanging destinations" |
 | [10 ms CPU per HTTP request, 6 connections awaiting headers](https://developers.cloudflare.com/workers/platform/limits/) | Small handlers, bounded payloads |
 | [100,000 D1 rows written/day](https://developers.cloudflare.com/d1/platform/pricing/) | Estimated 2,500 events/day at 3 destinations |
-
-The diagram above is the queue design. The [spike](SPIKE.md) and the
-[isolation experiment](ISOLATION.md) show it does not isolate destinations; a Durable
-Object per destination did, and is proposed but not yet approved. The main Worker
-needs `global_fetch_strictly_public` to reach the sink.
 
 ## 3. Data model
 
 ```sql
-sources        (id, name, provider, ingest_token UNIQUE, secret_name) -- secret value is a Worker secret
-destinations   (id, name, url, kind, signing_secret, paused, retry_profile,
-                max_in_flight, failing_since)
-routes         (source_id, destination_id, PRIMARY KEY(source_id, destination_id))
+sources        (id, name, provider, ingest_token UNIQUE, secret_name, secret, config_json)
+destinations   (id, name, url, kind, sim_mode, signing_secret, paused, retry_profile,
+                consecutive_failures, failing_since, probe_at, hung_day, hung_ms)
+routes         (source_id, destination_id)
 events         (id, source_id, provider_event_id, type, headers_json, body, received_at,
                 duplicate_count, subject_kind, subject_id, subject_email,
                 UNIQUE(source_id, provider_event_id))
 deliveries     (id, event_id, destination_id, status, attempt_count, next_attempt_at,
-                lease_token, lease_expires_at, replay_of, replay_batch_id, incident_id,
-                created_at, completed_at)
-attempts       (id, delivery_id, number, started_at, finished_at, outcome,
-                http_status, error, response_snippet, UNIQUE(delivery_id, number))
-incidents      (id, destination_id, opened_at, resolved_at,
-                alert_state, alert_attempts, alerted_at, alert_error)
-                -- partial unique index: one open incident per destination
+                lease_token, lease_expires_at, dead_reason, replay_of, replay_batch_id,
+                incident_id, created_at, completed_at)
+attempts       (delivery_id, number, started_at, finished_at, outcome, http_status,
+                error, response_snippet, PRIMARY KEY(delivery_id, number))
+incidents      (id, destination_id, opened_at, resolved_at, alert_state, alert_text,
+                alert_attempts, alerted_at, alert_error)   -- one open per destination
 replay_batches (id, idempotency_key UNIQUE, filter_json, created_at)
-ingest_rejections   (source_id, reason, minute, count)
+ingest_rejections (source_id, reason, minute, count)
 ```
 
 ## 4. Delivery lifecycle
@@ -75,9 +71,10 @@ pending --claim--> in_flight --2xx--> succeeded
 
 - Claim is a conditional update that sets a lease token. The attempt row is written before the HTTP call.
 - A result is recorded only if the lease token still matches.
-- Lease length exceeds the request timeout (10 s).
+- Request timeout 10 s; lease 30 s.
 - Retry: another attempt on the same delivery. Replay: a new delivery linked by `replay_of`.
-- Standard backoff: 10 s base, x3, 1 h cap, 8 attempts, equal jitter (spans at least an hour). A fast profile exists for the playground.
+- Standard: 10 s base, x3, **10 min cap, 10 attempts**, equal jitter (28 to 57 minutes), and give up after 1 hour. Fast (playground): 2 s base, x2, 10 s cap, 5 attempts, give up after 90 s.
+- **A success releases that destination's waiting deliveries immediately**, so recovery does not wait out a long backoff.
 - Latch signs every attempt itself, because a provider's timestamped signature can expire before a late retry.
 
 | Failure | Handling |
@@ -91,20 +88,39 @@ pending --claim--> in_flight --2xx--> succeeded
 | SSRF and loops | HTTPS only, no IP literals or URL credentials, own hostnames blocked, redirects not followed, response reads capped |
 | Oversized payload | 413 above 512 KB, recorded as a rejection |
 
-### Destination isolation (in-flight cap)
+### Destination isolation
 
-Each destination may hold at most `max_in_flight` (default 3) leased deliveries. The
-claim is one conditional update that counts that destination's live leases.
+Each destination has its own object, which sends at most 3 deliveries at once.
 
-A delivery refused by the cap stays `pending` and its message is acknowledged, not
-re-queued in a loop. When a delivery to that destination finishes, the consumer
-publishes the next waiting one; the sweeper is the backstop. This keeps queue
-operations bounded while a destination hangs.
+### Hanging destinations
 
-**Test:** with one destination hanging until timeout, a healthy destination routed
-from the same events still receives them promptly (target: 95% within 5 s). It runs
-locally and again on the deployed platform, because local queues do not reproduce
-platform concurrency.
+An object is billed for the time it waits on a request (128 MB, so 0.128 GB x seconds).
+
+**Without protection**, a destination that always hangs keeps its object busy all day:
+86,400 s x 0.128 = 11,059 GB-s. Two need 22,118, over the 13,000 allowance.
+
+**Probe mode.** After 3 consecutive failures a destination gets one request at a time:
+30 s after the failure, then doubling to every 5 minutes. Other deliveries wait without
+using attempts, and go dead after the 1 hour window. One success ends probe mode and
+releases them all.
+
+| Per hanging destination, per day | GB-s |
+|---|---|
+| Entering probe mode: 3 requests that overlap for 10 s | 1.3 |
+| Probes: at most 288 + 5 ramp-up, 10 s each | 375 |
+| **Total** | **about 377** (2.9% of the allowance) |
+| Same, if each probe is billed for 10 extra idle seconds | about 750 (5.8%) |
+
+Two hanging destinations use about 6%, and about 17 could hang all day in the worst case.
+
+**Flapping.** A destination that succeeds now and then never stays in probe mode. So a
+second rule: once a destination has spent 1 hour of a day in timed-out requests
+(3,600 x 0.128 = 461 GB-s), it stays at one request at a time with 5 minute spacing after
+each timeout. That bounds any timing-out destination at about 840 GB-s a day.
+
+**Not bounded:** a destination that answers slowly but successfully. At 4 s each it would
+take about 76,000 deliveries a day to exhaust the allowance. The billing of these figures
+is computed from documentation, not measured.
 
 ## 5. Ordering guarantee
 
@@ -193,28 +209,22 @@ for unapproved apps.
    failed alerts; paused destinations holding deliveries; recent rejections.
    Recovering items are shown apart from those needing action. No resolved history.
    Empty state: "Nothing needs you", with the last event time per source.
-2. **Incident detail**: reached from home.
-3. **Events**: filter by status and destination.
-4. **Event detail**: payload, deliveries, attempt history, single replay. Bulk replay is on incidents only.
-5. **Destinations**: add, pause, health, change URL and routed sources. Name and preset are fixed.
-6. **Playground**: send signed sample events; choose success, error, slow or outage.
+2. **Incident detail**: reached from home, with the alert text and whether it was sent.
+3. **Events**: look up a customer by exact email or ID; filter by status and destination; paginated.
+4. **Event detail**: collapsible payload, deliveries, attempt history, single replay.
+5. **Destinations**: add, pause, health, change URL and routed sources. Simulators have a
+   behaviour switch (succeed, fail, slow, hang) that applies to the next request.
+6. **Sources**: list, and add a generic signed source.
+7. **Playground**: send signed sample events, one or 100.
+
 The recovery guide (section 7) is linked from the app.
 
-Sources are seeded (one per provider) with no management screen. A destination's
-signing secret is shown once, in the response that creates it, and never returned again.
+Stripe, Shopify and GitHub sources are seeded, with secrets held as Worker secrets. A
+**generic** source (another service) is added in the UI: a signature header, hex or
+base64 HMAC-SHA256 of the body, and optional event-ID and type headers. Its secret is
+stored in D1. Source and destination secrets are never returned after creation.
 
-### Adding a source (no UI)
-
-For a new source of a supported provider:
-
-1. `npx wrangler secret put SOURCE_SECRET_<NAME>` with the provider's signing secret.
-2. Generate an ingest token: `openssl rand -hex 24`.
-3. `npx wrangler d1 execute <db> --remote --command "INSERT INTO sources (id, name, provider, ingest_token, secret_name) VALUES (...)"`.
-4. In the UI, open each destination that should receive it and tick the new source.
-5. Point the provider at `https://<latch-host>/in/<ingest_token>`.
-
-A new *provider* also needs code: a signature verifier, an event-ID extractor and a
-subject extractor. These steps move to README.md, verified, once the code exists.
+A provider with a different signing scheme still needs code.
 
 **Visual gate:** before any UI code, three directions are presented as throwaway
 static mockups of "Needs you" at desktop and phone width, with labelled sample data.
@@ -225,66 +235,36 @@ visible focus; dialogs trap and restore focus; each screen has loading, empty an
 
 ## 10. Schedule
 
-Hours of joint working time, including review.
+Original estimate 12.0 h. Approved additions (G1-G9 in DECISIONS.md) add about 2.5 h of
+estimate, to be checked against real time **after the delivery engine**.
 
-| # | Step | Hours |
+| # | Step | Hours (estimate) |
 |---|---|---|
-| 1 | Deploy spike: Worker, D1, Queue, sink | 0.5 |
-| 2 | Scaffold, git, schema, test harness | 0.75 |
-| 3 | Ingestion, signatures, dedup, fan-out, subject extraction | 1.25 |
-| 4 | Delivery engine: claim, lease, in-flight cap, backoff, sweeper | 2.25 |
-| 5 | Simulator behaviours (built in step 1) | 0 |
-| 6 | Incidents and alert | 0.95 |
-| 7 | Replay and customer grouping | 0.7 |
-| 8 | Rejection records | 0.1 |
+| 1 | Spike, research, isolation experiment (done) | 2.0 |
+| 2 | Scaffold, schema, test harness | 0.75 |
+| 3 | Ingestion, four verifiers, dedup, fan-out, subjects | 1.45 |
+| 4 | Delivery engine: objects, claim, backoff, probe mode, sweeper; deployed tests | 2.25 |
+| | **Time check** | |
+| 6 | Incidents and alert | 1.05 |
+| 7 | Replay and customer lookup | 0.95 |
 | 9 | Three visual directions, choose one | 0.5 |
 | 10 | UI, including phone, keyboard, loading and empty states | 3.5 |
 | 11 | Security checks and access key | 0.5 |
-| 12 | Deploy and run 100 events in 10 s | 0.5 |
-| 13 | README, PRODUCT, ARCHITECTURE, AI session export | 0.75 |
-| | **Total** | **12.0** |
+| 12 | Deploy and verify | 0.5 |
+| 13 | README, PRODUCT, ARCHITECTURE, AI export, video, Paxel | 1.95 |
 
-Tests are written inside steps 3-8: the ten in the brief, plus one alert per
-incident, and customer grouping.
+**Do not cut without asking:** tests for accepted events and the alert, and UI polish on
+the home and event screens.
 
-**There is no slack.** If a step overruns, cut in this order, after asking the PO:
-
-1. Rejection records on the home screen
-2. The fast preset's separate incident window (reviewers wait for a dead delivery instead)
-
-Reliability tests and the UI states in section 9 are not on the cut list.
-
-### Paying for the in-flight cap (revision 3)
-
-The cap and the time-based incident rule add about 0.7 h.
-
-| Freed | Hours (estimate) |
-|---|---|
-| Heartbeat-gap detection (PO) | 0.15 |
-| Resolved-incident history (PO) | 0.15 |
-| Event filters by subject and time (AI, additional) | 0.25 |
-| Simulator step absorbed into the spike (AI) | 0.25 |
-
-The first two are not enough on their own. Customers stay visible on incident screens;
-only filtering the event list by them is lost.
-
-### Cut earlier (revision 2)
-
-| Cut | Cost |
-|---|---|
-| Separate overview and incidents screens | None; replaced by "Needs you" |
-| Source management screen | Three seeded sources; adding one is a command-line task |
-| Custom retry fields per destination | Two presets: standard and fast |
-| Application-level encryption of destination secrets | See known problems |
-| Paced bulk replay | Capped at 500 per batch, no pacing |
-
-Still out: accounts and teams, transformations, circuit breakers, other notification
-channels, payload search, retention purging, charts, Queues dead-letter queue.
+`PRODUCT.md` and `ARCHITECTURE.md` are about one page each, in the PO's words; the AI
+supplies notes. Exported sessions have secrets and personal data redacted; the brief's
+text stays.
 
 ## Known problems
 
-- Destination signing secrets are stored unencrypted by Latch in D1. Accepted for the
-  demo. The API never returns them after creation.
+- Destination and generic-source secrets are stored unencrypted by Latch in D1. The
+  API never returns them after creation.
+- A destination that answers slowly but successfully is not limited by probe mode.
 - Delivery is at least once; consumers must deduplicate.
 - Alerts are sent at least once and can repeat.
 - No ordering guarantee.

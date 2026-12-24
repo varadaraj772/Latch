@@ -89,11 +89,28 @@ The brief was added after plan revision 3 and research. None changes direction A
 | G8 | Raw sessions must be submitted; they contain the brief's text and email addresses | Redact both when exporting | 0.2 |
 | G9 | Long payloads and hundreds of events are not named in the screen plan | Pagination and a collapsible payload view, inside the UI hours | 0 |
 
-## Pending: delivery design ([ISOLATION.md](ISOLATION.md))
+## Delivery design: one Durable Object per destination (PO, 2026-12-24)
 
-| Options | Healthy p95 while another destination hangs | PO choice |
+| Options ([ISOLATION.md](ISOLATION.md)) | Healthy p95 while another destination hangs | PO choice |
 |---|---|---|
-| (a) batch size 1 · (b) slow queue · (c) Durable Object per destination | 34-36 s · 6-20 s · 0.6-0.7 s | **Not yet chosen** (AI recommends c, which also removes Queues and changes D3) |
+| (a) batch size 1 · (b) slow queue · (c) Durable Object per destination | 34-36 s · 6-20 s · 0.6-0.7 s | **c**, replacing Queues (changes D3) |
+
+G1-G9 above are **accepted**. G7: the PO writes PRODUCT and ARCHITECTURE from AI notes.
+
+PO conditions:
+
+| # | Condition | Resolution (AI) |
+|---|---|---|
+| R9 | Two or more hanging destinations must not exhaust the daily duration allowance | Probe mode plus a daily timed-out budget; arithmetic in PLAN section 4 |
+| R10 | D1 stays the source of truth; a sweep recovers lost wake-ups and alarms; test that, a restart mid-delivery, and 100 events in 10 s deployed | Objects hold no delivery data; cron wakes destinations with due rows |
+| R11 | Exports redact secrets and personal data only; keep the brief | Replaces the redaction of the brief proposed in G8 |
+| R12 | Time check after the delivery engine; ask before cutting tests for accepted events or the alert, or home and event screen polish | |
+
+AI design choices made while applying these, open to challenge:
+
+- Objects store no delivery IDs (ISOLATION.md had proposed that they would), so there is only one copy of the state.
+- Probe mode changes when a delivery goes dead: held deliveries use no attempts and expire after 1 hour.
+- Generic-source secrets live in D1, because a secret typed into the UI cannot become a Worker secret.
 
 ## Open
 
