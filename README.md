@@ -17,7 +17,7 @@ tested with requests signed the way their documentation describes.
 - **"Check Stripe for missed events" has been tested only in a Stripe CLI
   sandbox**, with events made by `stripe trigger` (2026-12-24): it listed 12
   missing events, imported them, and a second check found none missing. It has
-  not been run on a live account or over a large window (more than one page of
+  not been run on a live account or over a large time window (more than one page of
   100 events). The sandbox key expires; the check then stops working until a new
   one is stored. Imported data may also differ from what a webhook would have
   carried, because API versions can differ.
