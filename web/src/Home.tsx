@@ -3,7 +3,7 @@
  * then one card for each problem with the one thing to do about it.
  */
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
-import { api, type Destination, type EventLine, type Home, type Incident, type Problem, type Subject } from "./api";
+import { api, type Destination, type EventLine, type EventList, type Home, type Incident, type Problem, type Subject } from "./api";
 import { Failed, Link, Loading, ReplayButton, count, navigate, time, useResource } from "./ui";
 import { Icon, Status, shortName, sourceName, type IconName, type Tone } from "./words";
 
@@ -409,7 +409,7 @@ function eventState(e: EventLine) {
 }
 
 function Found({ term, lookup, onDenied }: { term: string; lookup: ReactNode; onDenied: () => void }) {
-  const { data, error, reload } = useResource<{ events: EventLine[]; next: string | null }>(
+  const { data, error, reload } = useResource<EventList>(
     `/events?customer=${encodeURIComponent(term)}`, 15_000, onDenied);
   return (
     <>

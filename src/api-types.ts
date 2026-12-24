@@ -1,0 +1,151 @@
+/**
+ * What /api returns. The server's queries are declared against these and the web
+ * app imports them, so neither can change the shape without the other noticing.
+ * Types only: the web build must not pull in Worker code.
+ */
+
+/** Delivery counts for an incident, or for one customer or repository within it. */
+export interface Counts {
+  affected: number;
+  recovered: number;
+  waiting: number;
+  needs_action: number;
+}
+
+export interface Failure {
+  outcome: string;
+  status: number | null;
+  body: string;
+}
+
+export interface Problem extends Counts {
+  id: string;
+  destination_id: string;
+  name: string;
+  failing_since: number | null;
+  opened_at: number;
+  alert_state: "pending" | "sent" | "failed";
+  alerted_at: number | null;
+  held_until: number | null;
+  failure: Failure | null;
+  by_source: { source: string; records: number; unidentified: number; repositories: number }[];
+  top: { source: string; kind: "customer"; who: string; count: number; first: number }[];
+}
+
+export interface Destination {
+  id: string;
+  name: string;
+  kind: "http" | "simulator";
+  paused: number;
+  failing_since: number | null;
+  waiting: number;
+  last_delivered_at: number | null;
+}
+
+export interface Rejection {
+  source: string;
+  reason: string;
+  count: number;
+  latest: number;
+}
+
+export interface Source {
+  name: string;
+  provider: string;
+  last_event_at: number | null;
+}
+
+/** GET /api/home */
+export interface Home {
+  now: number;
+  problems: Problem[];
+  settling: Destination[];
+  paused: Destination[];
+  destinations: Destination[];
+  rejections: Rejection[];
+  sources: Source[];
+  events_last_day: number | null;
+}
+
+export interface Subject extends Counts {
+  source: string;
+  kind: "customer" | "repository" | null;
+  subject: string | null;
+  email: string | null;
+}
+
+/** GET /api/incidents/:id */
+export interface Incident {
+  incident: Record<string, unknown>;
+  counts: Counts;
+  reasons: { reason: string; count: number; explanation: string }[];
+  customers: Subject[];
+  repositories: Subject[];
+  unidentified: Subject[];
+}
+
+export interface EventLine {
+  id: string;
+  type: string;
+  received_at: number;
+  subject_kind: "customer" | "repository" | null;
+  subject_id: string | null;
+  subject_email: string | null;
+  source: string;
+  deliveries: number;
+  dead: number;
+  waiting: number;
+  not_received_by: string | null;
+}
+
+/** GET /api/events */
+export interface EventList {
+  events: EventLine[];
+  next: string | null;
+}
+
+export interface Delivery {
+  id: string;
+  destination_id: string;
+  destination_name: string;
+  failing_since: number | null;
+  paused: number;
+  status: "pending" | "in_flight" | "succeeded" | "dead";
+  attempt_count: number;
+  next_attempt_at: number;
+  dead_reason: string | null;
+  replay_of: string | null;
+  recovered_at: number | null;
+  incident_id: string | null;
+  created_at: number;
+  completed_at: number | null;
+}
+
+export interface Attempt {
+  delivery_id: string;
+  number: number;
+  started_at: number;
+  finished_at: number | null;
+  outcome: string | null;
+  http_status: number | null;
+  error: string | null;
+  response_snippet: string | null;
+}
+
+/** GET /api/events/:id */
+export interface EventDetail {
+  event: {
+    id: string;
+    type: string;
+    source: string;
+    received_at: number;
+    body: string;
+    headers_json: string;
+    provider_event_id: string | null;
+    duplicate_count: number;
+    subject_id: string | null;
+    subject_email: string | null;
+  };
+  deliveries: Delivery[];
+  attempts: Attempt[];
+}

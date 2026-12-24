@@ -1,6 +1,6 @@
 # Deployment spike, 2026-12-24
 
-Code: `spike/` (throwaway). Deployed to a personal Cloudflare account (plan not checked), D1 region APAC, Wrangler 4.177.0.
+The throwaway code was deleted after the spike; it is in git history. Deployed to a personal Cloudflare account (plan not checked), D1 region APAC, Wrangler 4.177.0.
 
 ## Result
 A deployed Worker delivers to a separate sink Worker over public HTTP, from a request

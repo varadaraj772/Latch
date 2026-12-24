@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reconcile } from "../src/incidents";
-import type * as queries from "../src/queries";
+import type { EventList, Home, Incident } from "../src/api-types";
 import { sweep } from "../src/sweeper";
 import {
   addDestination, addSource, age, api, attempts, deliveries, drain, emit, env, incidentsFor, makeDue,
@@ -9,11 +9,8 @@ import {
 
 const HOUR = 3_600_000;
 
-type Home = Awaited<ReturnType<typeof queries.home>>;
-type Detail = NonNullable<Awaited<ReturnType<typeof queries.incident>>>;
-type Events = Awaited<ReturnType<typeof queries.events>>;
-const detailOf = async (id: string) => (await api(`/incidents/${id}`)).json<Detail>();
-const eventsFor = async (query: string) => (await api(`/events?${query}`)).json<Events>();
+const detailOf = async (id: string) => (await api(`/incidents/${id}`)).json<Incident>();
+const eventsFor = async (query: string) => (await api(`/events?${query}`)).json<EventList>();
 const statuses = async (destination: string) => (await deliveries(destination)).map((d) => d.status);
 const all = (destination: string, status: string) => async () => {
   const list = await statuses(destination);

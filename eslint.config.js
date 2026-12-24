@@ -5,8 +5,8 @@ import globals from "globals";
 import ts from "typescript-eslint";
 
 export default defineConfig(
-  // spike/ is throwaway experiment code and docs/design/ holds static mockups.
-  globalIgnores(["dist", "spike", "docs", ".wrangler", "**/.wrangler", "worker-configuration.d.ts"]),
+  // docs/design/ holds static mockups.
+  globalIgnores(["dist", "docs", ".wrangler", "**/.wrangler", "worker-configuration.d.ts"]),
   js.configs.recommended,
   ts.configs.recommendedTypeChecked,
   {

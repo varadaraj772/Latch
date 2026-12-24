@@ -1,6 +1,6 @@
 # Destination isolation experiment, 2026-12-24
 
-Code: `spike/`. Raw results with run IDs: `spike/isolation-results.json`.
+The spike code has since been deleted; it is in git history. Raw results with run IDs: [isolation-results.json](isolation-results.json).
 Cloud resources were deleted afterwards.
 
 ## Test

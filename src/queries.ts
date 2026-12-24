@@ -1,22 +1,10 @@
 /** Read models for the screens. Counts are of records; nothing here claims a number of people. */
+import type {
+  Attempt, Counts, Delivery, Destination, EventDetail, EventLine, EventList, Home, Incident, Problem, Rejection, Source, Subject,
+} from "./api-types";
 import { PROFILES } from "./retry";
 
 const PAGE = 50;
-
-/** Delivery counts for an incident, or for one customer or repository within it. */
-interface Counts {
-  affected: number;
-  recovered: number;
-  waiting: number;
-  needs_action: number;
-}
-
-interface SubjectRow extends Counts {
-  source: string;
-  kind: "customer" | "repository" | null;
-  subject: string | null;
-  email: string | null;
-}
 
 interface ProblemRow extends Counts {
   id: string;
@@ -31,34 +19,8 @@ interface ProblemRow extends Counts {
   last_failure: string | null;
 }
 
-interface AppRow {
-  id: string;
-  name: string;
-  kind: "http" | "simulator";
-  paused: number;
-  failing_since: number | null;
-  waiting: number;
-  last_delivered_at: number | null;
-}
-
-interface RejectionRow { source: string; reason: string; count: number; latest: number }
-interface SourceRow { name: string; provider: string; last_event_at: number | null }
-interface BySourceRow { source: string; records: number; unidentified: number; repositories: number }
-interface TopRow { source: string; kind: "customer"; who: string; count: number; first: number }
-
-export interface EventLine {
-  id: string;
-  type: string;
-  received_at: number;
-  subject_kind: "customer" | "repository" | null;
-  subject_id: string | null;
-  subject_email: string | null;
-  source: string;
-  deliveries: number;
-  dead: number;
-  waiting: number;
-  not_received_by: string | null;
-}
+type BySourceRow = Problem["by_source"][number];
+type TopRow = Problem["top"][number];
 
 const WHY: Record<string, string> = {
   held_too_long:
@@ -75,7 +37,7 @@ const COUNTS = `
   SUM(d.status IN ('pending', 'in_flight')) AS waiting,
   SUM(d.status = 'dead' AND d.recovered_at IS NULL) AS needs_action`;
 
-export async function incident(db: D1Database, id: string) {
+export async function incident(db: D1Database, id: string): Promise<Incident | null> {
   const [found, counts, reasons, subjects] = await db.batch([
     db.prepare(
       `SELECT i.*, x.name AS destination_name, x.failing_since, x.paused FROM incidents i
@@ -96,7 +58,7 @@ export async function incident(db: D1Database, id: string) {
     ).bind(id),
   ]);
   if (!found!.results[0]) return null;
-  const rows = subjects!.results as SubjectRow[];
+  const rows = subjects!.results as Subject[];
   return {
     incident: found!.results[0] as Record<string, unknown>,
     counts: counts!.results[0] as Counts,
@@ -108,7 +70,7 @@ export async function incident(db: D1Database, id: string) {
 }
 
 /** Everything the home screen shows: what needs her first, then what is merely worth knowing. */
-export async function home(db: D1Database, now = Date.now()) {
+export async function home(db: D1Database, now = Date.now()): Promise<Home> {
   const [open, destinations, rejections, sources] = await db.batch([
     db.prepare(
       `SELECT i.id, i.destination_id, i.opened_at, i.alert_state, i.alerted_at, x.name, x.failing_since,
@@ -141,7 +103,7 @@ export async function home(db: D1Database, now = Date.now()) {
     ),
   ]);
 
-  const apps = destinations!.results as AppRow[];
+  const apps = destinations!.results as Destination[];
   const problems = await Promise.all(
     (open!.results as ProblemRow[]).map(async (row) => {
       const [bySource, top] = await db.batch([
@@ -184,8 +146,8 @@ export async function home(db: D1Database, now = Date.now()) {
     settling: apps.filter((d) => d.failing_since && !d.paused && !announced.has(d.id)),
     paused: apps.filter((d) => d.paused),
     destinations: apps,
-    rejections: rejections!.results as RejectionRow[],
-    sources: sources!.results as SourceRow[],
+    rejections: rejections!.results as Rejection[],
+    sources: sources!.results as Source[],
     events_last_day: problems.length
       ? null
       : (await db.prepare("SELECT COUNT(*) AS n FROM events WHERE received_at > ?").bind(dayAgo).first<{ n: number }>())!.n,
@@ -199,7 +161,7 @@ export interface EventFilter {
   before?: string;
 }
 
-export async function events(db: D1Database, filter: EventFilter) {
+export async function events(db: D1Database, filter: EventFilter): Promise<EventList> {
   const where: string[] = [];
   const args: unknown[] = [];
   if (filter.customer) {
@@ -244,8 +206,8 @@ export async function events(db: D1Database, filter: EventFilter) {
   return { events: results, next: results.length === PAGE && last ? `${last.received_at}_${last.id}` : null };
 }
 
-export async function event(db: D1Database, id: string) {
-  const [found, deliveries, attempts] = await db.batch<Record<string, unknown>>([
+export async function event(db: D1Database, id: string): Promise<EventDetail | null> {
+  const [found, deliveries, attempts] = await db.batch([
     db.prepare("SELECT e.*, s.name AS source FROM events e JOIN sources s ON s.id = e.source_id WHERE e.id = ?").bind(id),
     db.prepare(
       `SELECT d.id, d.destination_id, x.name AS destination_name, x.failing_since, x.paused, d.status, d.attempt_count, d.next_attempt_at,
@@ -258,5 +220,9 @@ export async function event(db: D1Database, id: string) {
     ).bind(id),
   ]);
   if (!found!.results[0]) return null;
-  return { event: found!.results[0], deliveries: deliveries!.results, attempts: attempts!.results };
+  return {
+    event: found!.results[0] as EventDetail["event"],
+    deliveries: deliveries!.results as Delivery[],
+    attempts: attempts!.results as Attempt[],
+  };
 }
