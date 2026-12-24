@@ -147,8 +147,8 @@ describe("incidents and alerts", () => {
     const until3 = "kept until \\w{3},? \\d\\d:\\d\\d";
     expect((await about())[0]).toMatch(
       new RegExp(
-        `^${destination} is failing\nError 500 since \\d\\d:\\d\\d\n` +
-          `3 events waiting, ${until3}\nFix the app and they will be delivered\\.\n${link}$`,
+        `^${destination} is failing\n• Error 500 since \\d\\d:\\d\\d\n` +
+          `• 3 events waiting, ${until3}\n• Fix the app and they will be delivered\\.\n${link}$`,
       ),
     );
     await setMode(destination, "ok");
@@ -156,7 +156,7 @@ describe("incidents and alerts", () => {
     await until(async () => (await about()).length === 2);
     expect((await about())[1]).toMatch(
       new RegExp(
-        `^${destination} is working again\n3 events delivered\nNothing to do\\.\n${link}$`,
+        `^${destination} is working again\n• 3 events delivered\n• Nothing to do\\.\n${link}$`,
       ),
     );
     await sweep(env);
@@ -171,14 +171,14 @@ describe("incidents and alerts", () => {
     const about = async () =>
       (await sentAlerts()).filter((text) => text.includes(open!.id));
 
-    expect((await about())[0]).toContain("\n1 event waiting, kept until ");
+    expect((await about())[0]).toContain("\n• 1 event waiting, kept until ");
     expect((await about())[0]).toContain(
-      "\nFix the app and it will be delivered.\n",
+      "\n• Fix the app and it will be delivered.\n",
     );
     await setMode(destination, "ok");
     await probe(destination, 1);
     await until(async () => (await about()).length === 2);
-    expect((await about())[1]).toContain("\n1 event delivered\n");
+    expect((await about())[1]).toContain("\n• 1 event delivered\n");
   });
 
   it("says when Latch has already given up", async () => {
@@ -197,8 +197,8 @@ describe("incidents and alerts", () => {
     const [open] = await incidentsFor(destination);
     const [text] = (await sentAlerts()).filter((t) => t.includes(open!.id));
     expect(text).toContain(
-      `${destination} rejected 2 events\nError 500\n2 events failed: Latch gave up\n` +
-        "Check the app, then send them again.\n",
+      `${destination} rejected 2 events\n• Error 500\n• 2 events failed: Latch gave up\n` +
+        "• Check the app, then send them again.\n",
     );
   });
 

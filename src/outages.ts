@@ -5,7 +5,7 @@
  * It cannot see receiving fail while the cron keeps running.
  */
 import type { Env } from "./env";
-import { TRIES, clock, events, lines, post } from "./notify";
+import { TRIES, clock, events, message, post } from "./notify";
 import { badWindow, preview, stripeKey } from "./stripe";
 
 export const GAP_MS = 5 * 60_000;
@@ -89,14 +89,14 @@ function compose(env: Env, due: Due) {
       : missing === 0
         ? "Stripe listed nothing from then that Latch does not have."
         : `Stripe: ${due.stripe_more ? "at least " : ""}${events(missing)} may be missing`;
-  return lines(
+  const said = message(
     "Latch may have been down",
     `From ${clock(env, due.started_at, true)} to ${clock(env, due.ended_at, true)}`,
     "Events sent to it then may be missing.",
     stripe,
     !!missing && "Nothing has been imported.",
-    `${env.PUBLIC_URL}/`,
   );
+  return `${said}\n${env.PUBLIC_URL}/`;
 }
 
 async function sendAlerts(env: Env, now: number) {

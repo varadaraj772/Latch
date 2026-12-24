@@ -773,6 +773,10 @@ dialog p {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.words ul {
+  padding-left: 18px;
+  list-style: disc;
+}
 .words a {
   display: inline-block;
   margin-top: 6px;
@@ -803,10 +807,10 @@ dialog p {
 .history[open] > summary::before {
   transform: rotate(90deg);
 }
-.history ul {
+.history > ul {
   padding-left: 24px;
 }
-.history li {
+.history > ul > li {
   padding: 16px 0;
   border-top: 1px solid var(--rule);
   overflow-wrap: anywhere;

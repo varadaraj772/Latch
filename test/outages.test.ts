@@ -80,7 +80,7 @@ describe("noticing that Latch may have been down", () => {
     });
     expect(await saved()).toBe(events);
     const [alert] = (await outageAlerts()).slice(before);
-    expect(alert).toContain("\nStripe: 250 events may be missing\n");
+    expect(alert).toContain("\n• Stripe: 250 events may be missing\n");
     expect(alert).toContain("Nothing has been imported");
   });
 

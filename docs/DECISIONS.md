@@ -272,4 +272,4 @@ Added at the PO's request, after the features had been closed. The cron records 
 
 ## Alert wording (2026-12-24)
 
-PO asked for messages that can be scanned: one fact per line, no "Latch:" prefix, singular and plural right. A line that does not apply is left out, and "may be missing" stays. An alert is "sent"; "delivered" is kept for events. In the app the address reads "Open in Latch". Messages already saved keep their old words.
+PO asked for messages that can be scanned: a headline, a bullet for each fact and the link last, no "Latch:" prefix, singular and plural right. A line that does not apply is left out, and "may be missing" stays. An alert is "sent"; "delivered" is kept for events. In the app the address reads "Open in Latch". Messages already saved keep their old words.

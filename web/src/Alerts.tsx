@@ -4,16 +4,28 @@ import type { AlertRecord, Message } from "./api";
 import { Link, time } from "./ui";
 import { Status } from "./words";
 
+const BULLET = "• ";
+
 /** The message as it was sent, except that its address becomes a link. */
 function Words({ text }: { text: string }) {
-  // Older messages are one line and the address; they read the same way.
+  // Older messages have no bullets: their lines are shown as they are.
   const all = text.split("\n");
   const address = /^https?:\/\//.test(all.at(-1)!) ? all.pop()! : null;
+  const facts = all.filter((line) => line.startsWith(BULLET));
   return (
     <div className="words">
-      {all.map((line, i) => (
-        <p key={i}>{line}</p>
-      ))}
+      {all
+        .filter((line) => !line.startsWith(BULLET))
+        .map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+      {facts.length > 0 && (
+        <ul>
+          {facts.map((line, i) => (
+            <li key={i}>{line.slice(BULLET.length)}</li>
+          ))}
+        </ul>
+      )}
       {address && <Link to={new URL(address).pathname}>Open in Latch</Link>}
     </div>
   );

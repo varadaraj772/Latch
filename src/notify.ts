@@ -77,7 +77,7 @@ export function clock(env: Env, at: number, withDay = false) {
 
 export const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
 
-/** Short enough to read on a lock screen, one fact to a line. The link goes under it. */
+/** Short enough to read on a lock screen. The link goes under it. */
 async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   const facts = (await env.DB.prepare(
     `SELECT COUNT(*) AS affected,
@@ -103,7 +103,7 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   const failed = facts.failed ?? 0;
 
   if (kind === "resolved")
-    return lines(
+    return message(
       `${due.name} is working again`,
       affected > 0 && `${events(affected)} delivered`,
       "Nothing to do.",
@@ -112,7 +112,7 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   const [outcome, status] = (last ?? "").split(":");
   const gaveUp = failed > 0 && `${events(failed)} failed: Latch gave up`;
   if (due.failing_since === null)
-    return lines(
+    return message(
       `${due.name} rejected ${events(affected)}`,
       status ? `Error ${status}` : false,
       gaveUp,
@@ -133,7 +133,7 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
     : failed > 0
       ? `Fix the app, then send ${failed === 1 ? "it" : "them"} again.`
       : "Fix the app.";
-  return lines(
+  return message(
     `${due.name} is failing`,
     `${how} since ${clock(env, due.failing_since)}`,
     waiting,
@@ -142,9 +142,9 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   );
 }
 
-/** A fact that does not apply is left out. */
-export const lines = (...facts: (string | false)[]) =>
-  facts.filter(Boolean).join("\n");
+/** A headline, then a bullet for each fact. A fact that does not apply is left out. */
+export const message = (headline: string, ...facts: (string | false)[]) =>
+  [headline, ...facts.filter(Boolean).map((fact) => `• ${fact}`)].join("\n");
 
 /** One try at the alert channel, and how long to leave it if it failed. */
 export async function post(env: Env, text: string, tries: number) {
