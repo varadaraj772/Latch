@@ -7,14 +7,7 @@ import {
   type SubmitEvent,
 } from "react";
 import { api, type Created, type Setup } from "./api";
-import {
-  BackHome,
-  ConfirmButton,
-  Failed,
-  Loading,
-  count,
-  useResource,
-} from "./ui";
+import { ConfirmButton, Failed, Loading, count, useResource } from "./ui";
 import { Status, sourceName } from "./words";
 
 const listed = (names: string | null) =>
@@ -358,13 +351,10 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
   };
   return (
     <>
-      <BackHome />
       <div className="headline">
         <h1 tabIndex={-1}>Apps and sources</h1>
         <p>
-          A source is a service that sends events to Latch. An app is where
-          Latch sends them on. The practice apps and the built-in Stripe,
-          Shopify and GitHub sources cannot be removed.
+          Sources send events to Latch, and Latch sends them on to your apps.
         </p>
       </div>
       {error && <Failed error={error} retry={reload} stale={!!data} />}
@@ -388,7 +378,10 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                 <li key={app.id}>
                   <span>
                     <b>{app.name}</b>
-                    <small>{app.url ?? "Practice app run by Latch"}</small>
+                    {app.kind === "simulator" && (
+                      <span className="tag">Practice</span>
+                    )}
+                    {app.url && <small>{app.url}</small>}
                     <small>
                       {app.sources
                         ? `Gets events from ${listed(app.sources)}`
@@ -402,13 +395,15 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                   </span>
                   <div className="row-actions">
                     <PauseButton app={app} onDone={reload} />
-                    {app.kind === "http" && (
+                    {app.kind === "http" ? (
                       <RemoveApp
                         app={app}
                         data={data}
                         reload={reload}
                         onDone={gone(app.name)}
                       />
+                    ) : (
+                      <small className="kept">Can’t be removed</small>
                     )}
                   </div>
                 </li>
@@ -454,25 +449,27 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                 <li key={source.id}>
                   <span>
                     <b>{sourceName(source.name)}</b>
-                    <small>
-                      {source.apps
-                        ? `Sent on to ${source.apps.split(",").join(", ")}`
-                        : "Sent nowhere"}
-                    </small>
+                    {!source.apps && (
+                      <Status icon="alert" tone="amber">
+                        Goes nowhere: its events are saved, not sent
+                      </Status>
+                    )}
                     <details>
                       <summary>Address to send to</summary>
                       <Copy value={source.ingest_url} what="address" />
                     </details>
                   </span>
-                  {source.provider === "generic" && (
-                    <div className="row-actions">
+                  <div className="row-actions">
+                    {source.provider === "generic" ? (
                       <RemoveSource
                         source={source}
                         reload={reload}
                         onDone={gone(sourceName(source.name))}
                       />
-                    </div>
-                  )}
+                    ) : (
+                      <small className="kept">Can’t be removed</small>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

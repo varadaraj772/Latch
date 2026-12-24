@@ -1,15 +1,7 @@
 /** Send made-up events, break the practice apps, and see what Latch does about it. */
 import { useState } from "react";
 import { ApiError, api, type Practice, type SampleSent } from "./api";
-import {
-  BackHome,
-  Failed,
-  Link,
-  Loading,
-  count,
-  time,
-  useResource,
-} from "./ui";
+import { Failed, Link, Loading, count, time, useResource } from "./ui";
 import { Status, sourceName } from "./words";
 
 type App = Practice["apps"][number];
@@ -248,7 +240,6 @@ export function TryScreen({ onDenied }: { onDenied: () => void }) {
   );
   return (
     <>
-      <BackHome />
       <div className="headline">
         <h1 tabIndex={-1}>Try it</h1>
         <p>
