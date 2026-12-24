@@ -24,7 +24,7 @@ export const PROFILES: Record<"standard" | "fast", RetryProfile> = {
 };
 
 /** Deliveries one destination may have in flight while it is healthy. */
-export const MAX_IN_FLIGHT = 3;
+const MAX_IN_FLIGHT = 3;
 /** Consecutive failures after which a destination is only probed, on a growing interval. */
 export const PROBE_AFTER = 3;
 /** Timed-out request time per day after which a destination stays at one request at a time. */

@@ -1,0 +1,11 @@
+// What runs on Node: scripts and tool configuration.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["scripts", "vite.config.ts", "vitest.config.ts", "eslint.config.js"]
+}

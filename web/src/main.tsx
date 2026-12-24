@@ -3,7 +3,7 @@ import {
   useCallback,
   useEffect,
   useState,
-  type FormEvent,
+  type SubmitEvent,
 } from "react";
 import { createRoot } from "react-dom/client";
 import { api, forgetKey, saveKey, savedKey, takeKeyFromLink } from "./api";
@@ -21,7 +21,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const [key, setKey] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     setBusy(true);
     saveKey(key.trim());
@@ -43,7 +43,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
           Latch saves the webhooks your services send, delivers them to your
           apps, and tells you when one is not getting through.
         </p>
-        <form onSubmit={submit}>
+        <form onSubmit={(e) => void submit(e)}>
           <label htmlFor="key" className="sr-only">
           Access key
         </label>

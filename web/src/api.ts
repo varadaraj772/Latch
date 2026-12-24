@@ -35,7 +35,7 @@ export async function api<T>(path: string, body?: object): Promise<T> {
   return data as T;
 }
 
-export interface Failure { outcome: string; status: number | null; body: string }
+interface Failure { outcome: string; status: number | null; body: string }
 
 export interface Problem {
   id: string;

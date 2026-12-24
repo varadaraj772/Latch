@@ -76,12 +76,12 @@ export async function post(source: Source, body: string, headers: Record<string,
   });
 }
 
-export async function emit(source: Source, eventId = crypto.randomUUID() as string, payload: object = {}) {
+export async function emit(source: Source, eventId: string = crypto.randomUUID(), payload: object = {}) {
   const body = JSON.stringify({ id: eventId, type: "test.event", ...payload });
   return post(source, body, await signedHeaders(source.provider, body, eventId));
 }
 
-export const stub = (destinationId: string) => env.DEST.get(env.DEST.idFromName(destinationId));
+const stub = (destinationId: string) => env.DEST.get(env.DEST.idFromName(destinationId));
 export const drain = (destinationId: string) => stub(destinationId).drain(destinationId);
 
 export const setMode = (destinationId: string, mode: Mode) =>
@@ -137,7 +137,7 @@ export async function api(path: string, body?: object, key = "test-access-key") 
   });
 }
 
-export const sentAlerts = async () => (await (await fetch("http://alerts.test/log")).json()) as string[];
+export const sentAlerts = async () => (await fetch("http://alerts.test/log")).json<string[]>();
 
 export const incidentsFor = async (destinationId: string) =>
   (

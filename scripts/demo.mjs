@@ -7,25 +7,41 @@ import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const [base, command] = process.argv.slice(2);
-if (!base || !["down", "up"].includes(command)) throw new Error("Usage: node scripts/demo.mjs <base-url> down|up");
-const vars = Object.fromEntries(readFileSync(".dev.vars", "utf8").trim().split("\n").map((l) => l.split("=")));
+if (!base || !["down", "up"].includes(command ?? "")) throw new Error("Usage: node scripts/demo.mjs <base-url> down|up");
+/** @typedef {"stripe" | "shopify" | "github"} Provider */
+/** @typedef {`SECRET_${Uppercase<Provider>}` | `INGEST_TOKEN_${Uppercase<Provider>}`} Name */
+const vars = /** @type {Record<Name, string>} */ (
+  Object.fromEntries(
+    readFileSync(".dev.vars", "utf8").trim().split("\n").map((l) => /** @type {[string, string]} */ (l.split("="))),
+  )
+);
+/** JSON.parse, without its `any`. @type {(text: string) => unknown} */
+const parse = (text) => JSON.parse(text);
 const where = new URL(base).hostname === "localhost" ? "--local" : "--remote";
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 const run = randomBytes(3).toString("hex");
 
+/** Runs SQL against D1 and returns the last statement's rows. @param {string} statement */
 function sql(statement) {
   const out = execFileSync("node_modules/.bin/wrangler", ["d1", "execute", "latch", where, "--json", "--command", statement], {
     encoding: "utf8",
     env: { ...process.env, WRANGLER_HIDE_BANNER: "true" },
   });
-  return JSON.parse(out).at(-1).results;
+  return /** @type {{ results: unknown[] }[]} */ (parse(out)).at(-1)?.results;
 }
 
+/** @type {(secret: string, data: string, encoding?: "hex" | "base64") => string} */
 const hmac = (secret, data, encoding = "hex") => createHmac("sha256", secret).update(data).digest(encoding);
 
+/**
+ * @param {Provider} provider
+ * @param {string} type
+ * @param {{ webhook_id?: string } & Record<string, unknown>} payload
+ */
 async function send(provider, type, payload, { wrongSecret = false } = {}) {
   const body = JSON.stringify(payload);
-  const secret = wrongSecret ? "not-the-secret" : vars[`SECRET_${provider.toUpperCase()}`];
+  const secret = wrongSecret ? "not-the-secret" : vars[`SECRET_${/** @type {Uppercase<Provider>} */ (provider.toUpperCase())}`];
+  /** @type {Record<string, string>} */
   const headers = { "content-type": "application/json" };
   if (provider === "stripe") {
     const at = Math.floor(Date.now() / 1000);
@@ -35,17 +51,19 @@ async function send(provider, type, payload, { wrongSecret = false } = {}) {
   } else {
     Object.assign(headers, { "x-github-event": type, "x-github-delivery": `gh_${run}_${type}`, "x-hub-signature-256": `sha256=${hmac(secret, body)}` });
   }
-  const response = await fetch(`${base}/in/${vars[`INGEST_TOKEN_${provider.toUpperCase()}`]}`, { method: "POST", headers, body });
+  const response = await fetch(`${base}/in/${vars[`INGEST_TOKEN_${/** @type {Uppercase<Provider>} */ (provider.toUpperCase())}`]}`, { method: "POST", headers, body });
   console.log(`${response.status} ${provider} ${type}${wrongSecret ? " (wrong secret, meant to be refused)" : ""}`);
 }
 
 let n = 0;
+/** @type {(type: string, customer: string, email: string, amount: number) => Promise<void>} */
 const payment = (type, customer, email, amount) =>
   send("stripe", type, {
     id: `evt_demo_${run}_${++n}`,
     type,
     data: { object: { object: "payment_intent", customer, customer_email: email, amount, currency: "inr", description: `Order #${4200 + n}` } },
   });
+/** @type {(topic: string, id: number, email: string) => Promise<void>} */
 const order = (topic, id, email) =>
   send("shopify", topic, { webhook_id: `wh_demo_${run}_${++n}`, id: 9000 + n, email, customer: { id, email }, total_price: "1499.00" });
 

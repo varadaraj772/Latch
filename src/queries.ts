@@ -3,6 +3,63 @@ import { PROFILES } from "./retry";
 
 const PAGE = 50;
 
+/** Delivery counts for an incident, or for one customer or repository within it. */
+interface Counts {
+  affected: number;
+  recovered: number;
+  waiting: number;
+  needs_action: number;
+}
+
+interface SubjectRow extends Counts {
+  source: string;
+  kind: "customer" | "repository" | null;
+  subject: string | null;
+  email: string | null;
+}
+
+interface ProblemRow extends Counts {
+  id: string;
+  destination_id: string;
+  opened_at: number;
+  alert_state: "pending" | "sent" | "failed";
+  alerted_at: number | null;
+  name: string;
+  failing_since: number | null;
+  retry_profile: "standard" | "fast";
+  oldest_held: number | null;
+  last_failure: string | null;
+}
+
+interface AppRow {
+  id: string;
+  name: string;
+  kind: "http" | "simulator";
+  paused: number;
+  failing_since: number | null;
+  waiting: number;
+  last_delivered_at: number | null;
+}
+
+interface RejectionRow { source: string; reason: string; count: number; latest: number }
+interface SourceRow { name: string; provider: string; last_event_at: number | null }
+interface BySourceRow { source: string; records: number; unidentified: number; repositories: number }
+interface TopRow { source: string; kind: "customer"; who: string; count: number; first: number }
+
+export interface EventLine {
+  id: string;
+  type: string;
+  received_at: number;
+  subject_kind: "customer" | "repository" | null;
+  subject_id: string | null;
+  subject_email: string | null;
+  source: string;
+  deliveries: number;
+  dead: number;
+  waiting: number;
+  not_received_by: string | null;
+}
+
 const WHY: Record<string, string> = {
   held_too_long:
     "Held while the destination was failing, for longer than its holding period, and never delivered. " +
@@ -19,7 +76,7 @@ const COUNTS = `
   SUM(d.status = 'dead' AND d.recovered_at IS NULL) AS needs_action`;
 
 export async function incident(db: D1Database, id: string) {
-  const [found, counts, reasons, subjects] = await db.batch<Record<string, unknown>>([
+  const [found, counts, reasons, subjects] = await db.batch([
     db.prepare(
       `SELECT i.*, x.name AS destination_name, x.failing_since, x.paused FROM incidents i
        JOIN destinations x ON x.id = i.destination_id WHERE i.id = ?`,
@@ -39,19 +96,20 @@ export async function incident(db: D1Database, id: string) {
     ).bind(id),
   ]);
   if (!found!.results[0]) return null;
+  const rows = subjects!.results as SubjectRow[];
   return {
-    incident: found!.results[0],
-    counts: counts!.results[0],
-    reasons: reasons!.results.map((r) => ({ ...r, explanation: WHY[String(r.reason)] ?? String(r.reason) })),
-    customers: subjects!.results.filter((r) => r.kind === "customer"),
-    repositories: subjects!.results.filter((r) => r.kind === "repository"),
-    unidentified: subjects!.results.filter((r) => r.kind === null),
+    incident: found!.results[0] as Record<string, unknown>,
+    counts: counts!.results[0] as Counts,
+    reasons: (reasons!.results as { reason: string; count: number }[]).map((r) => ({ ...r, explanation: WHY[r.reason] ?? r.reason })),
+    customers: rows.filter((r) => r.kind === "customer"),
+    repositories: rows.filter((r) => r.kind === "repository"),
+    unidentified: rows.filter((r) => r.kind === null),
   };
 }
 
 /** Everything the home screen shows: what needs her first, then what is merely worth knowing. */
 export async function home(db: D1Database, now = Date.now()) {
-  const [open, destinations, rejections, sources] = await db.batch<any>([
+  const [open, destinations, rejections, sources] = await db.batch([
     db.prepare(
       `SELECT i.id, i.destination_id, i.opened_at, i.alert_state, i.alerted_at, x.name, x.failing_since,
          x.retry_profile, ${COUNTS},
@@ -83,9 +141,10 @@ export async function home(db: D1Database, now = Date.now()) {
     ),
   ]);
 
+  const apps = destinations!.results as AppRow[];
   const problems = await Promise.all(
-    open!.results.map(async (row) => {
-      const [bySource, top] = await db.batch<any>([
+    (open!.results as ProblemRow[]).map(async (row) => {
+      const [bySource, top] = await db.batch([
         db.prepare(
           `SELECT s.name AS source,
              COUNT(DISTINCT CASE WHEN e.subject_kind = 'customer' THEN COALESCE(e.subject_id, e.subject_email) END) AS records,
@@ -104,14 +163,14 @@ export async function home(db: D1Database, now = Date.now()) {
            GROUP BY s.id, COALESCE(e.subject_id, e.subject_email) ORDER BY first LIMIT 2`,
         ).bind(row.id),
       ]);
-      const [outcome, status, ...body] = String(row.last_failure ?? "").split(":");
       const { last_failure, retry_profile, oldest_held, ...rest } = row;
+      const [outcome, status, ...body] = (last_failure ?? "").split(":");
       return {
         ...rest,
         failure: outcome ? { outcome, status: status ? Number(status) : null, body: body.join(":").slice(0, 160) } : null,
-        held_until: oldest_held ? oldest_held + PROFILES[retry_profile as "standard" | "fast"].holdMs : null,
-        by_source: bySource!.results,
-        top: top!.results,
+        held_until: oldest_held ? oldest_held + PROFILES[retry_profile].holdMs : null,
+        by_source: bySource!.results as BySourceRow[],
+        top: top!.results as TopRow[],
       };
     }),
   );
@@ -122,11 +181,11 @@ export async function home(db: D1Database, now = Date.now()) {
     now,
     problems,
     // Failing, but not for long enough to be a problem yet.
-    settling: destinations!.results.filter((d) => d.failing_since && !d.paused && !announced.has(d.id)),
-    paused: destinations!.results.filter((d) => d.paused),
-    destinations: destinations!.results,
-    rejections: rejections!.results,
-    sources: sources!.results,
+    settling: apps.filter((d) => d.failing_since && !d.paused && !announced.has(d.id)),
+    paused: apps.filter((d) => d.paused),
+    destinations: apps,
+    rejections: rejections!.results as RejectionRow[],
+    sources: sources!.results as SourceRow[],
     events_last_day: problems.length
       ? null
       : (await db.prepare("SELECT COUNT(*) AS n FROM events WHERE received_at > ?").bind(dayAgo).first<{ n: number }>())!.n,
@@ -151,8 +210,14 @@ export async function events(db: D1Database, filter: EventFilter) {
   }
   if (filter.status || filter.destination) {
     const match = ["d.event_id = e.id"];
-    if (filter.status) match.push("d.status = ?"), args.push(filter.status);
-    if (filter.destination) match.push("d.destination_id = ?"), args.push(filter.destination);
+    if (filter.status) {
+      match.push("d.status = ?");
+      args.push(filter.status);
+    }
+    if (filter.destination) {
+      match.push("d.destination_id = ?");
+      args.push(filter.destination);
+    }
     where.push(`EXISTS (SELECT 1 FROM deliveries d WHERE ${match.join(" AND ")})`);
   }
   if (filter.before) {
@@ -174,7 +239,7 @@ export async function events(db: D1Database, filter: EventFilter) {
        ORDER BY e.received_at DESC, e.id DESC LIMIT ${PAGE}`,
     )
     .bind(...args)
-    .all<{ id: string; received_at: number }>();
+    .all<EventLine>();
   const last = results.at(-1);
   return { events: results, next: results.length === PAGE && last ? `${last.received_at}_${last.id}` : null };
 }

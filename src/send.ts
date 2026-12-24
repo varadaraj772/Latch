@@ -22,7 +22,8 @@ export interface Sent {
 const SNIPPET_BYTES = 2048;
 
 async function snippetOf(response: Response): Promise<string> {
-  const reader = response.body?.getReader();
+  // Workers types the body as a stream of `any`; a response body is always bytes.
+  const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader();
   if (!reader) return "";
   const decoder = new TextDecoder();
   let text = "";

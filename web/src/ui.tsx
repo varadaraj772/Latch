@@ -73,7 +73,7 @@ export function useResource<T>(
   }, [load, everyMs]);
 
   const current = state.path === path ? state : { path };
-  return { data: current.data, error: current.error, reload: load };
+  return { data: current.data, error: current.error, reload: () => void load() };
 }
 
 export function Loading({ label }: { label: string }) {
@@ -187,7 +187,7 @@ export function ReplayButton({
           <button className="button" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
-          <button className="button primary" disabled={busy} onClick={confirm}>
+          <button className="button primary" disabled={busy} onClick={() => void confirm()}>
             {busy ? "Sending…" : label}
           </button>
         </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reconcile } from "../src/incidents";
+import type * as queries from "../src/queries";
 import { sweep } from "../src/sweeper";
 import {
   addDestination, addSource, age, api, attempts, deliveries, drain, emit, env, incidentsFor, makeDue,
@@ -7,6 +8,12 @@ import {
 } from "./helpers";
 
 const HOUR = 3_600_000;
+
+type Home = Awaited<ReturnType<typeof queries.home>>;
+type Detail = NonNullable<Awaited<ReturnType<typeof queries.incident>>>;
+type Events = Awaited<ReturnType<typeof queries.events>>;
+const detailOf = async (id: string) => (await api(`/incidents/${id}`)).json<Detail>();
+const eventsFor = async (query: string) => (await api(`/events?${query}`)).json<Events>();
 const statuses = async (destination: string) => (await deliveries(destination)).map((d) => d.status);
 const all = (destination: string, status: string) => async () => {
   const list = await statuses(destination);
@@ -57,16 +64,16 @@ describe("long outages", () => {
     await until(all(destination, "dead"));
 
     const [open] = await incidentsFor(destination);
-    const detail = (await (await api(`/incidents/${open!.id}`)).json()) as any;
+    const detail = await detailOf(open!.id);
     expect(detail.counts).toMatchObject({ affected: 6, needs_action: 6, recovered: 0 });
     expect(detail.reasons).toEqual([expect.objectContaining({ reason: "held_too_long", count: 6 })]);
-    expect(detail.reasons[0].explanation).toMatch(/replay/);
+    expect(detail.reasons[0]!.explanation).toMatch(/replay/);
 
     await setMode(destination, "ok");
     const replay = await api(`/incidents/${open!.id}/replay`, { idempotencyKey: `replay-${destination}` });
     expect(await replay.json()).toMatchObject({ created: 6 });
     await until(async () => (await incidentsFor(destination))[0]!.resolved_at !== null);
-    const after = (await (await api(`/incidents/${open!.id}`)).json()) as any;
+    const after = await detailOf(open!.id);
     expect(after.counts).toMatchObject({ affected: 6, recovered: 6, needs_action: 0 });
     // The original deliveries and their history are still there.
     expect((await statuses(destination)).filter((s) => s === "dead")).toHaveLength(6);
@@ -88,7 +95,7 @@ describe("incidents and alerts", () => {
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ alert_state: "sent", alert_attempts: 1 });
     expect((await sentAlerts()).filter((text) => text.includes(open[0]!.id))).toHaveLength(1);
-    const detail = (await (await api(`/incidents/${open[0]!.id}`)).json()) as any;
+    const detail = await detailOf(open[0]!.id);
     expect(detail.counts.affected).toBe(10);
   });
 
@@ -148,7 +155,7 @@ describe("replay", () => {
     const [first, second] = await Promise.all(
       [1, 2].map(() => api(`/deliveries/${original!.id}/replay`, { idempotencyKey: key })),
     );
-    const created = [await first!.json(), await second!.json()].map((r: any) => r.created);
+    const created = [await first!.json<{ created: number }>(), await second!.json<{ created: number }>()].map((r) => r.created);
     expect(created.sort()).toEqual([0, 1]);
     await until(async () => (await statuses(destination)).filter((s) => s === "succeeded").length === 2);
   });
@@ -162,7 +169,7 @@ describe("finding what happened", () => {
     await emit(source, "a", { data: { object: { customer, customer_email: address } } });
     await emit(source, "b", { data: { object: { customer: "cus_other" } } });
     const find = async (term: string) =>
-      ((await (await api(`/events?customer=${encodeURIComponent(term)}`)).json()) as any).events.length;
+      (await eventsFor(`customer=${encodeURIComponent(term)}`)).events.length;
 
     expect(await find(customer)).toBe(1);
     expect(await find(address.toUpperCase())).toBe(1);
@@ -174,10 +181,10 @@ describe("finding what happened", () => {
     const destination = await addDestination([source], "ok");
     for (let i = 0; i < 55; i++) await emit(source);
     await until(all(destination, "succeeded"));
-    const first = (await (await api(`/events?destination=${destination}&status=succeeded`)).json()) as any;
-    const rest = (await (await api(`/events?destination=${destination}&before=${first.next}`)).json()) as any;
+    const first = await eventsFor(`destination=${destination}&status=succeeded`);
+    const rest = await eventsFor(`destination=${destination}&before=${first.next}`);
     expect([first.events.length, rest.events.length]).toEqual([50, 5]);
-    expect(new Set([...first.events, ...rest.events].map((e: any) => e.id)).size).toBe(55);
+    expect(new Set([...first.events, ...rest.events].map((e) => e.id)).size).toBe(55);
   });
 
   it("puts each problem on the home screen with who it affects", async () => {
@@ -189,11 +196,11 @@ describe("finding what happened", () => {
     await age(destination, 2 * 60_000);
     await probe(destination, 1);
 
-    const home = (await (await api("/home")).json()) as any;
-    const problem = home.problems.find((p: any) => p.destination_id === destination);
+    const home = await (await api("/home")).json<Home>();
+    const problem = home.problems.find((p) => p.destination_id === destination);
     expect(problem).toMatchObject({ affected: 2, waiting: 2, needs_action: 0, failure: { status: 500 } });
-    expect(problem.by_source).toEqual([{ source: source.id, records: 1, unidentified: 1, repositories: 0 }]);
-    expect(problem.top).toEqual([expect.objectContaining({ who: "home@example.com", count: 1 })]);
+    expect(problem!.by_source).toEqual([{ source: source.id, records: 1, unidentified: 1, repositories: 0 }]);
+    expect(problem!.top).toEqual([expect.objectContaining({ who: "home@example.com", count: 1 })]);
   });
 
   it("does not call an event missing while it is only being sent again", async () => {
@@ -205,7 +212,7 @@ describe("finding what happened", () => {
     const [delivery] = await deliveries(destination);
     await api(`/deliveries/${delivery!.id}/replay`, { idempotencyKey: "send-again-1" });
 
-    const list = (await (await api("/events?customer=example-store%2Fagain")).json()) as any;
+    const list = await eventsFor("customer=example-store%2Fagain");
     expect(list.events[0]).toMatchObject({ waiting: 1, not_received_by: null });
   });
 

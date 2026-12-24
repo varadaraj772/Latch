@@ -12,7 +12,7 @@ export const genericConfig = z.object({
 });
 export type GenericConfig = z.infer<typeof genericConfig>;
 
-export interface Subject {
+interface Subject {
   kind: "customer" | "repository";
   id: string | null;
   email: string | null;

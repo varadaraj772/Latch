@@ -2,24 +2,35 @@
 // Needs .dev.vars (from seed.mjs) and a logged-in wrangler. Uses made-up data only.
 import { execFile, execFileSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { promisify } from "node:util";
 
 const [base, phase] = process.argv.slice(2);
-const vars = Object.fromEntries(readFileSync(".dev.vars", "utf8").trim().split("\n").map((l) => l.split("=")));
-const wrangler = "node_modules/.bin/wrangler";
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const stateFile = "evidence/run.json";
-const report = (label, value) => console.log(label.padEnd(44), typeof value === "string" ? value : JSON.stringify(value));
+const vars = /** @type {Record<"ACCESS_KEY" | "SECRET_GITHUB" | "INGEST_TOKEN_GITHUB", string>} */ (
+  Object.fromEntries(readFileSync(".dev.vars", "utf8").trim().split("\n").map((l) => /** @type {[string, string]} */ (l.split("="))))
+);
+/** JSON.parse, without its `any`. @type {(text: string) => unknown} */
+const parse = (text) => JSON.parse(text);
 
+/**
+ * The columns the queries below select; each query returns some of them.
+ * @typedef {{ id: string, n: number, status: string, ms: number | null, attempt_count: number, alert_state: string, alert_text: string }} Row
+ */
+const wrangler = "node_modules/.bin/wrangler";
+const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+const stateFile = "evidence/run.json";
+const report = (/** @type {string} */ label, /** @type {unknown} */ value) => console.log(label.padEnd(44), typeof value === "string" ? value : JSON.stringify(value));
+
+/** @param {string} command */
 function sql(command) {
   const out = execFileSync(wrangler, ["d1", "execute", "latch", "--remote", "--json", "--command", command], {
     encoding: "utf8",
     env: { ...process.env, WRANGLER_HIDE_BANNER: "true" },
   });
-  return JSON.parse(out)[0].results;
+  return /** @type {[{ results: Row[] }]} */ (parse(out))[0].results;
 }
 
+/** @param {string} id */
 async function emit(id) {
   const body = JSON.stringify({ repository: { full_name: "example-store/shop" }, ref: "refs/heads/main", id });
   const started = Date.now();
@@ -36,13 +47,17 @@ async function emit(id) {
   return { status: response.status, ms: Date.now() - started };
 }
 
-const setMode = (destination, mode) => sql(`UPDATE destinations SET sim_mode='${mode}' WHERE id='${destination}'`);
-const forRun = (run, destination) =>
+const setMode = (/** @type {string} */ destination, /** @type {string} */ mode) => sql(`UPDATE destinations SET sim_mode='${mode}' WHERE id='${destination}'`);
+const forRun = (/** @type {string} */ run, /** @type {string} */ destination) =>
   sql(`SELECT d.status, d.attempt_count, d.completed_at - d.created_at AS ms FROM deliveries d
        JOIN events e ON e.id = d.event_id WHERE e.provider_event_id LIKE '${run}-%' AND d.destination_id='${destination}'`);
-const tally = (rows) => rows.reduce((t, r) => ({ ...t, [r.status]: (t[r.status] ?? 0) + 1 }), {});
+/** @param {{ status: string | number }[]} rows */
+const tally = (rows) =>
+  rows.reduce((t, r) => ({ ...t, [r.status]: (t[r.status] ?? 0) + 1 }), /** @type {Record<string, number>} */ ({}));
+/** @type {(values: number[], p: number) => number | undefined} */
 const percentile = (values, p) => values.sort((a, b) => a - b)[Math.max(0, Math.ceil(values.length * p) - 1)];
 
+/** @param {() => boolean} check @param {number} limitMs */
 async function waitFor(check, limitMs) {
   const started = Date.now();
   while (!check()) {
@@ -68,19 +83,19 @@ if (phase === "burst") {
   report("responses by status", tally(sent.map((s) => ({ status: s.status }))));
   report("ingest response ms (median, p95)", [percentile(sent.map((s) => s.ms), 0.5), percentile(sent.map((s) => s.ms), 0.95)]);
   await sleep(30_000);
-  report("events recorded", sql(`SELECT COUNT(*) AS n FROM events WHERE provider_event_id LIKE '${run}-%'`)[0].n);
+  report("events recorded", sql(`SELECT COUNT(*) AS n FROM events WHERE provider_event_id LIKE '${run}-%'`)[0]?.n);
   const healthy = forRun(run, "dst-shop-app");
   report("healthy destination deliveries", tally(healthy));
-  const ms = healthy.filter((r) => r.ms !== null).map((r) => r.ms);
+  const ms = healthy.flatMap((r) => (r.ms === null ? [] : [r.ms]));
   report("healthy latency ms (median, p95, max)", [percentile(ms, 0.5), percentile(ms, 0.95), percentile(ms, 1)]);
   report("hanging destination deliveries", tally(forRun(run, "dst-fulfilment")));
   report("requests made to hanging destination", sql(`SELECT COUNT(*) AS n FROM attempts a JOIN deliveries d ON d.id=a.delivery_id
-    JOIN events e ON e.id=d.event_id WHERE e.provider_event_id LIKE '${run}-%' AND d.destination_id='dst-fulfilment'`)[0].n);
+    JOIN events e ON e.id=d.event_id WHERE e.provider_event_id LIKE '${run}-%' AND d.destination_id='dst-fulfilment'`)[0]?.n);
   writeFileSync(stateFile, JSON.stringify({ run }));
 }
 
 if (phase === "recover") {
-  const { run } = JSON.parse(readFileSync(stateFile, "utf8"));
+  const { run } = /** @type {{ run: string }} */ (parse(readFileSync(stateFile, "utf8")));
   setMode("dst-fulfilment", "ok");
   const seconds = await waitFor(() => tally(forRun(run, "dst-fulfilment")).succeeded === 100, 420_000);
   report("run", run);
@@ -92,11 +107,11 @@ if (phase === "lost") {
   // A committed delivery with no wake-up and no alarm: exactly what a lost notification leaves behind.
   setMode("dst-shop-app", "ok");
   const id = `lost-${randomUUID().slice(0, 8)}`;
-  const event = sql("SELECT id FROM events WHERE source_id='src-github' LIMIT 1")[0].id;
+  const event = sql("SELECT id FROM events WHERE source_id='src-github' LIMIT 1")[0]?.id;
   sql(`INSERT INTO deliveries (id, event_id, destination_id, status, next_attempt_at, created_at)
        VALUES ('${id}', '${event}', 'dst-shop-app', 'pending', ${Date.now()}, ${Date.now()})`);
   const row = () => sql(`SELECT status, completed_at - created_at AS ms FROM deliveries WHERE id='${id}'`)[0];
-  await waitFor(() => row().status === "succeeded", 150_000);
+  await waitFor(() => row()?.status === "succeeded", 150_000);
   report("delivery never announced to its object", id);
   report("after the sweep", row());
 }
@@ -119,15 +134,21 @@ if (phase === "restart") {
 }
 
 // The fast preset is the shortened clock: it holds for 5 minutes where the standard one holds 24 hours.
+/**
+ * @param {string} path
+ * @param {object} [body]
+ * @returns {Promise<{ counts?: unknown, reasons?: unknown, created?: number }>}
+ */
 const api = async (path, body) =>
-  (await fetch(`${base}/api${path}`, {
+  /** @type {Promise<{ counts?: unknown, reasons?: unknown, created?: number }>} */ ((await fetch(`${base}/api${path}`, {
     method: body ? "POST" : "GET",
     headers: { authorization: `Bearer ${vars.ACCESS_KEY}` },
     body: body ? JSON.stringify(body) : undefined,
-  })).json();
+  })).json());
 const openIncident = () =>
   sql("SELECT id, alert_state, alert_text FROM incidents WHERE destination_id='dst-fulfilment' AND resolved_at IS NULL")[0];
 
+/** @param {string} run @param {number} events */
 async function startOutage(run, events) {
   sql("UPDATE destinations SET retry_profile='fast', sim_mode='fail' WHERE id='dst-fulfilment'");
   await Promise.all(Array.from({ length: events }, (_, i) => emit(`${run}-${i}`)));
@@ -143,6 +164,7 @@ if (phase === "outage") {
     FROM attempts a JOIN deliveries d ON d.id=a.delivery_id JOIN events e ON e.id=d.event_id
     WHERE e.provider_event_id LIKE '${run}-%' AND d.destination_id='dst-fulfilment'`)[0]);
   const incident = openIncident();
+  if (!incident) throw new Error("No open incident for dst-fulfilment");
   report("incident alert", `${incident.alert_state}: ${incident.alert_text}`);
   sql("UPDATE destinations SET sim_mode='ok' WHERE id='dst-fulfilment'");
   const seconds = await waitFor(() => tally(forRun(run, "dst-fulfilment")).succeeded === 20, 120_000);
@@ -158,6 +180,7 @@ if (phase === "expiry") {
   report("run", run);
   report("seconds until all 10 given up", String(died));
   const incident = openIncident();
+  if (!incident) throw new Error("No open incident for dst-fulfilment");
   const detail = await api(`/incidents/${incident.id}`);
   report("incident counts", detail.counts);
   report("why", detail.reasons);

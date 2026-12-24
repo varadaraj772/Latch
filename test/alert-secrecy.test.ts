@@ -13,7 +13,7 @@ describe("alert webhook secrecy", () => {
   ])("keeps %s out of storage, the API and the logs", async (_, url) => {
     const logged: unknown[] = [];
     const spies = (["log", "info", "warn", "error", "debug"] as const).map((level) =>
-      vi.spyOn(console, level).mockImplementation((...args) => void logged.push(...args)),
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => void logged.push(...args)),
     );
     const destination = await addDestination([], "ok");
     // Still failing, so the incident stays open long enough to be announced.

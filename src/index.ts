@@ -16,7 +16,7 @@ app.route("/api", api);
 
 export default {
   fetch: app.fetch,
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(sweep(env));
   },
 } satisfies ExportedHandler<Env>;

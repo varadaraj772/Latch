@@ -16,6 +16,7 @@ api.use("*", async (c, next) => {
   const ok = !!c.env.ACCESS_KEY && crypto.subtle.timingSafeEqual(await digest(given), await digest(c.env.ACCESS_KEY));
   if (!ok) return c.json({ error: "A valid access key is required" }, 401);
   await next();
+  return;
 });
 
 const filters = z.object({

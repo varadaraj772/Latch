@@ -7,6 +7,6 @@ export default defineConfig({
   build: {
     outDir: "../dist",
     emptyOutDir: true,
-    rollupOptions: { input: ["web/index.html", "web/recovery.html"] },
+    rolldownOptions: { input: ["web/index.html", "web/recovery.html"] },
   },
 });

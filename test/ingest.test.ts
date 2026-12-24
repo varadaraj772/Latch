@@ -47,7 +47,7 @@ describe("ingestion", () => {
     const source = await addSource();
     const destination = await addDestination([source]);
     const responses = await Promise.all(Array.from({ length: 8 }, () => emit(source, "same-event")));
-    const ids = await Promise.all(responses.map(async (r) => ((await r.json()) as { id: string }).id));
+    const ids = await Promise.all(responses.map(async (r) => (await r.json<{ id: string }>()).id));
 
     expect(responses.filter((r) => r.status === 202)).toHaveLength(1);
     expect(new Set(ids).size).toBe(1);
@@ -80,7 +80,7 @@ describe("ingestion", () => {
     const response = await emit(source, "evt-subject", {
       data: { object: { object: "checkout.session", customer: "cus_123", customer_email: " Ada@Example.COM " } },
     });
-    const { id } = (await response.json()) as { id: string };
+    const { id } = await response.json<{ id: string }>();
     const row = await env.DB.prepare("SELECT subject_kind, subject_id, subject_email FROM events WHERE id = ?")
       .bind(id)
       .first();

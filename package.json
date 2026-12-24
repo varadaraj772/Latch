@@ -4,12 +4,14 @@
   "type": "module",
   "scripts": {
     "test": "vite build && vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "typecheck": "wrangler types && tsc && tsc -p web && tsc -p tsconfig.node.json",
     "dev": "wrangler dev",
     "migrate:remote": "wrangler d1 migrations apply latch --remote",
     "deploy": "vite build && wrangler deploy",
     "deploy:sink": "wrangler deploy -c sink/wrangler.jsonc",
-    "build": "vite build"
+    "build": "vite build",
+    "lint": "eslint .",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",
@@ -20,10 +22,17 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "^6.4.0",
-    "typescript": "^7.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.5",
     "vitest": "^4.1.12",
     "wrangler": "4.177.0"

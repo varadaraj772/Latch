@@ -2,7 +2,7 @@
  * What needs her. A headline for the most serious problem, a picture of where events go,
  * then one card for each problem with the one thing to do about it.
  */
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { api, type Destination, type EventLine, type Home, type Incident, type Problem, type Subject } from "./api";
 import { Failed, Link, Loading, ReplayButton, count, navigate, time, useResource } from "./ui";
 import { Icon, Status, shortName, sourceName, type IconName, type Tone } from "./words";
@@ -14,7 +14,7 @@ export function HomeScreen({ term, onDenied }: { term: string; onDenied: () => v
 
 function Lookup({ term }: { term: string }) {
   const [value, setValue] = useState(term);
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     navigate(value.trim() ? `/?customer=${encodeURIComponent(value.trim())}` : "/");
   };
@@ -112,7 +112,7 @@ function headline(home: Home, items: Item[]): { title: string; text: ReactNode }
 
 interface AppState { icon: IconName; tone: Tone; word: string; detail?: string; card?: string }
 
-function appState(home: Home, items: Item[], d: Destination): AppState {
+function appState(items: Item[], d: Destination): AppState {
   const item = items.find((i) => ("problem" in i ? i.problem.destination_id === d.id : i.kind === "paused" && i.app.id === d.id));
   if (item && "problem" in item) {
     const p = item.problem;
@@ -148,7 +148,7 @@ function Diagram({ home, items }: { home: Home; items: Item[] }) {
   const sources = [...home.sources].sort((a, b) => sourceRank(a.name) - sourceRank(b.name));
   // Apps in trouble first.
   const apps = home.destinations
-    .map((d) => ({ d, state: appState(home, items, d) }))
+    .map((d) => ({ d, state: appState(items, d) }))
     .sort((a, b) => TONE_ORDER.indexOf(a.state.tone) - TONE_ORDER.indexOf(b.state.tone));
   const refused = items.flatMap((i) => (i.kind === "refused" ? [i] : []));
   const quiet = items.length === 0;
@@ -255,7 +255,7 @@ function ResumeButton({ appId, onDone }: { appId: string; onDone: () => void }) 
   };
   return (
     <>
-      <button className="button block" disabled={busy} onClick={resume}>{busy ? "Resuming…" : "Resume sending"}</button>
+      <button className="button block" disabled={busy} onClick={() => void resume()}>{busy ? "Resuming…" : "Resume sending"}</button>
       {error && <p className="red" role="alert">{error}</p>}
     </>
   );

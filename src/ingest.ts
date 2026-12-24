@@ -18,7 +18,8 @@ async function readCapped(request: Request, limit: number): Promise<Uint8Array |
   if (Number(request.headers.get("content-length") ?? 0) > limit) return null;
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of request.body ?? []) {
+  // Workers types the body as a stream of `any`; a request body is always bytes.
+  for await (const chunk of (request.body ?? []) as AsyncIterable<Uint8Array>) {
     size += chunk.byteLength;
     if (size > limit) return null;
     chunks.push(chunk);
