@@ -85,7 +85,7 @@ function Header({ current, onSignOut }: { current: string; onSignOut?: () => voi
       </Link>
       {onSignOut && (
         <span className="signout">
-          <ConfirmButton label="Sign out" title="Sign out?" className="button" onConfirm={onSignOut}>
+          <ConfirmButton label="Sign out" title="Sign out?" className="button" danger onConfirm={onSignOut}>
             <p>You’ll need the access key to get back in.</p>
           </ConfirmButton>
         </span>

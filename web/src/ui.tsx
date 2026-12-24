@@ -145,6 +145,7 @@ export function ConfirmButton({
   className,
   onOpen,
   onConfirm,
+  danger,
   children,
 }: {
   label: string;
@@ -154,6 +155,8 @@ export function ConfirmButton({
   className: string;
   onOpen?: () => void;
   onConfirm: () => Promise<void> | void;
+  /** The confirm button is red: for actions that take something away. */
+  danger?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -194,7 +197,7 @@ export function ConfirmButton({
           <button className="button" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
-          <button className="button primary" disabled={busy} onClick={() => void confirm()}>
+          <button className={`button ${danger ? "danger" : "primary"}`} disabled={busy} onClick={() => void confirm()}>
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>
