@@ -5,6 +5,13 @@ when one is not getting through.
 
 Setup steps and environment variables are not written yet.
 
+## Real webhooks
+
+Tested once with a real GitHub webhook (a push to this repository), accepted,
+delivered to both practice apps and shown in Events:
+[evidence](evidence/github-push/README.md). Stripe and Shopify have only been
+tested with requests signed the way their documentation describes.
+
 ## Known problems
 
 - **"Check Stripe for missed events" has not been run against a real Stripe
@@ -12,6 +19,9 @@ Setup steps and environment variables are not written yet.
   [List Events API](https://docs.stripe.com/api/events/list) and is tested only
   against a stand-in and in practice mode. Imported data may also differ from
   what a webhook would have carried, because API versions can differ.
+- A GitHub webhook has to use the content type `application/json`. A
+  form-encoded one is accepted and forwarded as sent, but Latch cannot read the
+  repository from it.
 - Apps and sources cannot be edited, only removed and added again.
 - A request made just after a deploy has occasionally failed to get through. The
   cause is not established. Running the action again works.
