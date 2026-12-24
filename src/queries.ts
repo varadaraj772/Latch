@@ -1,4 +1,6 @@
 /** Read models for the screens. Counts are of records; nothing here claims a number of people. */
+import { PROFILES } from "./retry";
+
 const PAGE = 50;
 
 const WHY: Record<string, string> = {
@@ -47,18 +49,28 @@ export async function incident(db: D1Database, id: string) {
   };
 }
 
-export async function attention(db: D1Database, now = Date.now()) {
-  const [incidents, paused, rejections, sources] = await db.batch([
+/** Everything the home screen shows: what needs her first, then what is merely worth knowing. */
+export async function home(db: D1Database, now = Date.now()) {
+  const [open, destinations, rejections, sources] = await db.batch<any>([
     db.prepare(
-      `SELECT i.id, i.opened_at, i.alert_state, x.name AS destination_name, x.failing_since, ${COUNTS}
+      `SELECT i.id, i.destination_id, i.opened_at, i.alert_state, i.alerted_at, x.name, x.failing_since,
+         x.retry_profile, ${COUNTS},
+         MIN(CASE WHEN d.status IN ('pending', 'in_flight') THEN d.created_at END) AS oldest_held,
+         (SELECT a.outcome || ':' || COALESCE(a.http_status, '') || ':' || COALESCE(a.response_snippet, '')
+          FROM attempts a JOIN deliveries f ON f.id = a.delivery_id
+          WHERE f.incident_id = i.id AND a.outcome IN ('http_error', 'timeout', 'network_error')
+          ORDER BY a.finished_at DESC LIMIT 1) AS last_failure
        FROM incidents i JOIN destinations x ON x.id = i.destination_id
        LEFT JOIN deliveries d ON d.incident_id = i.id AND d.replay_of IS NULL
        WHERE i.resolved_at IS NULL GROUP BY i.id ORDER BY i.opened_at`,
     ),
     db.prepare(
-      `SELECT x.id, x.name, COUNT(d.id) AS waiting FROM destinations x
-       LEFT JOIN deliveries d ON d.destination_id = x.id AND d.status = 'pending'
-       WHERE x.paused = 1 GROUP BY x.id`,
+      `SELECT x.id, x.name, x.paused, x.failing_since,
+         (SELECT COUNT(*) FROM deliveries WHERE destination_id = x.id AND status = 'pending'
+          AND (x.paused = 1 OR x.failing_since IS NOT NULL)) AS waiting,
+         (SELECT completed_at FROM deliveries WHERE destination_id = x.id AND status = 'succeeded'
+          ORDER BY created_at DESC LIMIT 1) AS last_delivered_at
+       FROM destinations x ORDER BY x.name`,
     ),
     db.prepare(
       `SELECT s.name AS source, r.reason, SUM(r.count) AS count, MAX(r.minute) AS latest
@@ -70,7 +82,54 @@ export async function attention(db: D1Database, now = Date.now()) {
        FROM sources ORDER BY name`,
     ),
   ]);
-  return { incidents: incidents!.results, paused: paused!.results, rejections: rejections!.results, sources: sources!.results };
+
+  const problems = await Promise.all(
+    open!.results.map(async (row) => {
+      const [bySource, top] = await db.batch<any>([
+        db.prepare(
+          `SELECT s.name AS source,
+             COUNT(DISTINCT CASE WHEN e.subject_kind = 'customer' THEN COALESCE(e.subject_id, e.subject_email) END) AS records,
+             COUNT(DISTINCT CASE WHEN e.subject_kind IS NULL THEN e.id END) AS unidentified,
+             COUNT(DISTINCT CASE WHEN e.subject_kind = 'repository' THEN e.subject_id END) AS repositories
+           FROM deliveries d JOIN events e ON e.id = d.event_id JOIN sources s ON s.id = e.source_id
+           WHERE d.incident_id = ? AND d.replay_of IS NULL GROUP BY s.id ORDER BY s.name`,
+        ).bind(row.id),
+        db.prepare(
+          `SELECT s.name AS source, e.subject_kind AS kind, COALESCE(e.subject_email, e.subject_id) AS who,
+             COUNT(*) AS count, MIN(e.received_at) AS first
+           FROM deliveries d JOIN events e ON e.id = d.event_id JOIN sources s ON s.id = e.source_id
+           WHERE d.incident_id = ? AND d.replay_of IS NULL AND e.subject_kind = 'customer'
+             AND d.status <> 'succeeded' AND d.recovered_at IS NULL
+           GROUP BY s.id, COALESCE(e.subject_id, e.subject_email) ORDER BY first LIMIT 3`,
+        ).bind(row.id),
+      ]);
+      const [outcome, status, ...body] = String(row.last_failure ?? "").split(":");
+      const { last_failure, retry_profile, oldest_held, ...rest } = row;
+      return {
+        ...rest,
+        failure: outcome ? { outcome, status: status ? Number(status) : null, body: body.join(":").slice(0, 160) } : null,
+        held_until: oldest_held ? oldest_held + PROFILES[retry_profile as "standard" | "fast"].holdMs : null,
+        by_source: bySource!.results,
+        top: top!.results,
+      };
+    }),
+  );
+
+  const announced = new Set(problems.map((p) => p.destination_id));
+  const dayAgo = now - 24 * 3_600_000;
+  return {
+    now,
+    problems,
+    // Failing, but not for long enough to be a problem yet.
+    settling: destinations!.results.filter((d) => d.failing_since && !d.paused && !announced.has(d.id)),
+    paused: destinations!.results.filter((d) => d.paused),
+    destinations: destinations!.results,
+    rejections: rejections!.results,
+    sources: sources!.results,
+    events_last_day: problems.length
+      ? null
+      : (await db.prepare("SELECT COUNT(*) AS n FROM events WHERE received_at > ?").bind(dayAgo).first<{ n: number }>())!.n,
+  };
 }
 
 export interface EventFilter {
@@ -105,7 +164,10 @@ export async function events(db: D1Database, filter: EventFilter) {
       `SELECT e.id, e.type, e.received_at, e.subject_kind, e.subject_id, e.subject_email, s.name AS source,
          (SELECT COUNT(*) FROM deliveries WHERE event_id = e.id AND replay_of IS NULL) AS deliveries,
          (SELECT COUNT(*) FROM deliveries WHERE event_id = e.id AND status = 'dead' AND recovered_at IS NULL) AS dead,
-         (SELECT COUNT(*) FROM deliveries WHERE event_id = e.id AND status IN ('pending', 'in_flight')) AS waiting
+         (SELECT COUNT(*) FROM deliveries WHERE event_id = e.id AND status IN ('pending', 'in_flight')) AS waiting,
+         (SELECT group_concat(DISTINCT x.name) FROM deliveries d JOIN destinations x ON x.id = d.destination_id
+          WHERE d.event_id = e.id AND NOT EXISTS (SELECT 1 FROM deliveries ok WHERE ok.event_id = d.event_id
+            AND ok.destination_id = d.destination_id AND ok.status = 'succeeded')) AS not_received_by
        FROM events e JOIN sources s ON s.id = e.source_id
        ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
        ORDER BY e.received_at DESC, e.id DESC LIMIT ${PAGE}`,
@@ -120,7 +182,7 @@ export async function event(db: D1Database, id: string) {
   const [found, deliveries, attempts] = await db.batch<Record<string, unknown>>([
     db.prepare("SELECT e.*, s.name AS source FROM events e JOIN sources s ON s.id = e.source_id WHERE e.id = ?").bind(id),
     db.prepare(
-      `SELECT d.id, d.destination_id, x.name AS destination_name, d.status, d.attempt_count, d.next_attempt_at,
+      `SELECT d.id, d.destination_id, x.name AS destination_name, x.failing_since, x.paused, d.status, d.attempt_count, d.next_attempt_at,
               d.dead_reason, d.replay_of, d.recovered_at, d.incident_id, d.created_at, d.completed_at
        FROM deliveries d JOIN destinations x ON x.id = d.destination_id WHERE d.event_id = ? ORDER BY d.created_at`,
     ).bind(id),

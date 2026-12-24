@@ -3,20 +3,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "test": "vite build && vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "dev": "wrangler dev",
     "migrate:remote": "wrangler d1 migrations apply latch --remote",
-    "deploy": "wrangler deploy",
-    "deploy:sink": "wrangler deploy -c sink/wrangler.jsonc"
+    "deploy": "vite build && wrangler deploy",
+    "deploy:sink": "wrangler deploy -c sink/wrangler.jsonc",
+    "build": "vite build"
   },
   "dependencies": {
     "hono": "^5.0.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "vitest": "^4.1.12",
     "wrangler": "4.177.0"
   }

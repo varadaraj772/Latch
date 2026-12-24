@@ -25,7 +25,19 @@ const filters = z.object({
   before: z.string().max(100).optional(),
 });
 
-api.get("/attention", async (c) => c.json(await queries.attention(c.env.DB)));
+api.get("/home", async (c) => c.json(await queries.home(c.env.DB)));
+
+api.post("/destinations/:id/paused", async (c) => {
+  const body = z.object({ paused: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "paused must be true or false" }, 400);
+  const id = c.req.param("id");
+  const changed = await c.env.DB.prepare("UPDATE destinations SET paused = ? WHERE id = ? RETURNING id")
+    .bind(body.data.paused ? 1 : 0, id)
+    .first();
+  if (!changed) return c.json({ error: "No such destination" }, 404);
+  if (!body.data.paused) c.executionCtx.waitUntil(wake(c.env, [id]));
+  return c.json({ paused: body.data.paused });
+});
 
 api.get("/events", async (c) => {
   const parsed = filters.safeParse(c.req.query());

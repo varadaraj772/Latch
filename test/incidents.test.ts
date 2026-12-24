@@ -180,9 +180,49 @@ describe("finding what happened", () => {
     expect(new Set([...first.events, ...rest.events].map((e: any) => e.id)).size).toBe(55);
   });
 
+  it("puts each problem on the home screen with who it affects", async () => {
+    const source = await addSource("stripe");
+    const destination = await addDestination([source], "fail");
+    await emit(source, "known", { data: { object: { customer: "cus_home", customer_email: "home@example.com" } } });
+    await emit(source, "unknown");
+    await drain(destination);
+    await age(destination, 2 * 60_000);
+    await probe(destination, 1);
+
+    const home = (await (await api("/home")).json()) as any;
+    const problem = home.problems.find((p: any) => p.destination_id === destination);
+    expect(problem).toMatchObject({ affected: 2, waiting: 2, needs_action: 0, failure: { status: 500 } });
+    expect(problem.by_source).toEqual([{ source: source.id, records: 1, unidentified: 1, repositories: 0 }]);
+    expect(problem.top).toEqual([expect.objectContaining({ who: "home@example.com", count: 1 })]);
+  });
+
+  it("does not call an event missing while it is only being sent again", async () => {
+    const source = await addSource();
+    const destination = await addDestination([source], "ok");
+    await emit(source, "again", { repository: { full_name: "example-store/again" } });
+    await until(all(destination, "succeeded"));
+    await api(`/destinations/${destination}/paused`, { paused: true });
+    const [delivery] = await deliveries(destination);
+    await api(`/deliveries/${delivery!.id}/replay`, { idempotencyKey: "send-again-1" });
+
+    const list = (await (await api("/events?customer=example-store%2Fagain")).json()) as any;
+    expect(list.events[0]).toMatchObject({ waiting: 1, not_received_by: null });
+  });
+
+  it("pauses and resumes a destination", async () => {
+    const source = await addSource();
+    const destination = await addDestination([source], "ok");
+    await api(`/destinations/${destination}/paused`, { paused: true });
+    await emit(source);
+    await drain(destination);
+    expect(await statuses(destination)).toEqual(["pending"]);
+    await api(`/destinations/${destination}/paused`, { paused: false });
+    await until(all(destination, "succeeded"));
+  });
+
   it("needs the access key", async () => {
-    expect((await api("/attention", undefined, "wrong")).status).toBe(401);
+    expect((await api("/home", undefined, "wrong")).status).toBe(401);
     expect((await api("/events", undefined, "")).status).toBe(401);
-    expect((await api("/attention")).status).toBe(200);
+    expect((await api("/home")).status).toBe(200);
   });
 });

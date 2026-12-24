@@ -160,3 +160,10 @@ The summary was the AI's proposed fix for A's weakness on a phone.
 
 - Workers Free or Paid. AI recommends starting on Free.
 - Reviewer access. AI recommends one access key supplied with the submission.
+
+## UI build notes (2026-12-24)
+
+- **Plain CSS, not Tailwind.** The plan proposed Tailwind. The chosen mockup was already hand-written CSS, so it was ported as is: one file, no extra dependency. AI's call, open to overrule.
+- **The page is public, the data is not.** The built app is static; every `/api` call needs the access key. A link ending in `#key=…` signs a phone in; the fragment is not sent to the server and is removed from the address bar.
+- **Lookup results show on the home screen** until the events list screen exists.
+- **AI error:** commit 9bafbec was made while one test was failing, because the commit command did not depend on the test result. The test's URL was wrong, not the code; fixed in 9578509. Commits now run only after typecheck and tests pass.
