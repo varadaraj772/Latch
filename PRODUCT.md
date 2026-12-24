@@ -42,6 +42,6 @@ After reviewing the designs, I removed badges and status dots, fixed text alignm
 
 The next things I'd like to work on are a backup receiver for when Latch itself goes down, GitHub redelivery, editing applications and sources, and proper accessibility testing. I haven't tested with a screen reader or on a real phone.
 
-There's also an important limitation that I don't want to hide: **Latch only protects events it has accepted.** If Latch itself is unavailable before receiving an event, it depends on the provider retrying that event. If the provider doesn't retry, Latch cannot recover something it never received.
+There's also an important limitation that I don't want to hide: **Latch only protects events it has accepted.** If Latch itself is unavailable before receiving an event, it depends on the provider retrying that event. If the provider doesn't retry, Latch can't get it back on its own. For Stripe, the missed events check can import it. For GitHub, someone has to press Redeliver in GitHub.
 
 The goals are fairly simple. I want teams to know about failed deliveries before customers report them, identify affected customers within a minute, and avoid having accepted events silently disappear without anyone knowing.

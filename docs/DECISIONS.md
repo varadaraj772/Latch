@@ -253,7 +253,7 @@ PO asked, with a two-hour limit. Checked against Stripe's docs: [List Events](ht
 
 ## Final screen design (2026-12-24)
 
-I offered two home screens built around an outage timeline ([signal band](design/option-rejected-signal-band.png) and [run sheet](design/round2/b-runsheet-failing.html)). **PO overruled both** and supplied their own designs for every screen ([design/final](design/final/)): rounded cards, pill controls, Nunito Sans, a circular icon and one word for each state.
+I offered two home screens built around an outage timeline ([signal band](design/option-rejected-signal-band.png) and [run sheet](design/round2/b-runsheet-failing.html)). **PO overruled both.** Claude then drew the final mockups for every screen ([design/final](design/final/)) in a claude.ai chat, and the PO directed the changes through feedback: rounded cards, pill controls, Nunito Sans, a circular icon and one word for each state.
 
 - **Lists are Newer/Older pages of ten**, replacing "Show 50 more". The list now counts what matches, so it can say "11 to 20 of 347"; that reverses the earlier "no total count, to save reads".
 - **The affected list uses Previous/Next, not Newer/Older.** It is ordered by what needs her first, not by time.

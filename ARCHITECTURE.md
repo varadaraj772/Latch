@@ -16,6 +16,7 @@ flowchart LR
   O <-->|claim and record| DB
   O -->|signed request| A[Your app]
   O -->|alert| S[Slack]
+  C -->|alert| S
 ```
 
 ## Data model and delivery safety
@@ -40,7 +41,7 @@ If an application accumulates an hour of timeouts within a day, concurrency is r
 
 This isolation is why I moved away from Cloudflare Queues. In a small test of 36 deliveries, a healthy destination maintained p95 latency of around 0.6–0.7 seconds while another destination was hanging. With a shared queue, the result was around 38–42 seconds. Claude Code ran these tests, and the results are documented in `docs/ISOLATION.md`.
 
-Retries start at 10 seconds and multiply by three, up to a maximum of 10 minutes. Latch makes up to 10 attempts. Failing destinations can have their events held for 24 hours, and an incident opens after 15 minutes of continued failure. Practice applications use a faster retry schedule.
+Retries start at 10 seconds and multiply by three, up to a maximum of 10 minutes. Latch makes up to 10 attempts. Probes don't count towards these. Failing destinations can have their events held for 24 hours, and an incident opens after 15 minutes of continued failure. Practice applications use a faster retry schedule.
 
 Claude Code also ran the crash recovery test on the deployed application. The Durable Object was killed with three requests in flight, and all 12 deliveries succeeded within 49 seconds. The results are in `docs/VERIFICATION.md`.
 
