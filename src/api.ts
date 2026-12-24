@@ -2,6 +2,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { Env } from "./env";
+import { SAMPLE_PROVIDERS, behave, practice, sendSample } from "./playground";
 import * as queries from "./queries";
 import { REPLAY_LIMIT, replayDelivery, replayIncident } from "./replay";
 import { wake } from "./wake";
@@ -38,6 +39,25 @@ api.post("/destinations/:id/paused", async (c) => {
   if (!changed) return c.json({ error: "No such destination" }, 404);
   if (!body.data.paused) c.executionCtx.waitUntil(wake(c.env, [id]));
   return c.json({ paused: body.data.paused });
+});
+
+api.get("/playground", async (c) => c.json(await practice(c.env.DB)));
+
+api.post("/playground/events", async (c) => {
+  const body = z.object({ provider: z.enum(SAMPLE_PROVIDERS) }).safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "provider must be stripe, shopify or github" }, 400);
+  const sent = await sendSample(c.env, (work) => c.executionCtx.waitUntil(work), body.data.provider);
+  return "error" in sent ? c.json(sent, 409) : c.json(sent, 202);
+});
+
+api.post("/destinations/:id/behaviour", async (c) => {
+  const body = z.object({ mode: z.enum(["ok", "fail", "slow"]) }).safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "mode must be ok, fail or slow" }, 400);
+  const id = c.req.param("id");
+  if (!(await behave(c.env.DB, id, body.data.mode))) return c.json({ error: "No such practice app" }, 404);
+  // Try what is waiting straight away, without waiting for the next check.
+  if (body.data.mode === "ok") c.executionCtx.waitUntil(wake(c.env, [id]));
+  return c.json({ mode: body.data.mode });
 });
 
 api.get("/events", async (c) => {

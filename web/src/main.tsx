@@ -10,6 +10,7 @@ import { api, forgetKey, saveKey, savedKey, takeKeyFromLink } from "./api";
 import { EventScreen } from "./EventScreen";
 import { HomeScreen } from "./Home";
 import { RecoveryScreen } from "./Recovery";
+import { TryScreen } from "./Try";
 import { ConfirmButton, Link } from "./ui";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
@@ -80,9 +81,14 @@ function Header({ current, onSignOut }: { current: string; onSignOut?: () => voi
       <Link to="/" className="brand">
         Latch
       </Link>
-      <Link to="/recovery" current={current === "/recovery"}>
-        Recovery guide
-      </Link>
+      <nav aria-label="Main">
+        <Link to="/try" current={current === "/try"}>
+          Try it
+        </Link>
+        <Link to="/recovery" current={current === "/recovery"}>
+          Recovery guide
+        </Link>
+      </nav>
       {onSignOut && (
         <span className="signout">
           <ConfirmButton label="Sign out" title="Sign out?" className="button" danger onConfirm={onSignOut}>
@@ -129,6 +135,8 @@ function App() {
       <main>
         {guide ? (
           <RecoveryScreen />
+        ) : pathname === "/try" ? (
+          <TryScreen onDenied={signOut} />
         ) : eventId ? (
           <EventScreen id={eventId} onDenied={signOut} />
         ) : (

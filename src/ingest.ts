@@ -6,7 +6,7 @@ import { wake } from "./wake";
 
 export const MAX_BODY_BYTES = 512 * 1024;
 
-interface Source {
+export interface Source {
   id: string;
   provider: Provider;
   secret_name: string | null;
@@ -33,26 +33,42 @@ function storedHeaders(headers: Headers): string {
 }
 
 export async function ingest(c: Context<{ Bindings: Env }>): Promise<Response> {
-  const { env } = c;
-  const source = await env.DB.prepare(
+  const source = await c.env.DB.prepare(
     "SELECT id, provider, secret_name, secret, config_json FROM sources WHERE ingest_token = ?",
   )
     .bind(c.req.param("token"))
     .first<Source>();
   if (!source) return c.json({ error: "Unknown ingest URL" }, 404);
 
-  const now = Date.now();
-  const reject = async (reason: string, status: 401 | 413 | 415, message: string) => {
+  const bytes = await readCapped(c.req.raw, MAX_BODY_BYTES);
+  const result = await accept(c.env, (work) => c.executionCtx.waitUntil(work), source, c.req.raw.headers, bytes, Date.now());
+  return c.json(result.body, result.status);
+}
+
+interface Result {
+  status: 200 | 202 | 401 | 413 | 415 | 500;
+  body: { id?: string; duplicate?: boolean; deliveries?: number; error?: string };
+}
+
+/** Verifies and stores one request from a known source. `bytes` is null when it was too large to read. */
+export async function accept(
+  env: Env,
+  waitUntil: (work: Promise<unknown>) => void,
+  source: Source,
+  headers: Headers,
+  bytes: Uint8Array | null,
+  now: number,
+): Promise<Result> {
+  const reject = async (reason: string, status: 401 | 413 | 415, message: string): Promise<Result> => {
     await env.DB.prepare(
       `INSERT INTO ingest_rejections (source_id, reason, minute) VALUES (?, ?, ?)
        ON CONFLICT DO UPDATE SET count = count + 1`,
     )
       .bind(source.id, reason, Math.floor(now / 60_000) * 60_000)
       .run();
-    return c.json({ error: message }, status);
+    return { status, body: { error: message } };
   };
 
-  const bytes = await readCapped(c.req.raw, MAX_BODY_BYTES);
   if (!bytes) return reject("too_large", 413, "Payload is larger than 512 KB");
   let body: string;
   try {
@@ -64,10 +80,9 @@ export async function ingest(c: Context<{ Bindings: Env }>): Promise<Response> {
   const secret = source.secret ?? (source.secret_name ? env[source.secret_name] : null);
   if (typeof secret !== "string" || !secret) {
     console.error(`Source ${source.id} has no signing secret configured`);
-    return c.json({ error: "This source has no signing secret configured" }, 500);
+    return { status: 500, body: { error: "This source has no signing secret configured" } };
   }
   const config = source.config_json ? genericConfig.parse(JSON.parse(source.config_json)) : null;
-  const headers = c.req.raw.headers;
   if (!(await verify(source.provider, config, secret, headers, body, now))) {
     return reject("bad_signature", 401, "Signature did not match");
   }
@@ -98,9 +113,9 @@ export async function ingest(c: Context<{ Bindings: Env }>): Promise<Response> {
   ]);
 
   const original = duplicate?.results[0];
-  if (original) return c.json({ id: original.id, duplicate: true }, 200);
+  if (original) return { status: 200, body: { id: original.id, duplicate: true } };
 
   // If this wake-up is lost the sweeper finds the rows within a minute.
-  c.executionCtx.waitUntil(wake(env, deliveries!.results.map((row) => row.destination_id)));
-  return c.json({ id: eventId, deliveries: deliveries!.results.length }, 202);
+  waitUntil(wake(env, deliveries!.results.map((row) => row.destination_id)));
+  return { status: 202, body: { id: eventId, deliveries: deliveries!.results.length } };
 }

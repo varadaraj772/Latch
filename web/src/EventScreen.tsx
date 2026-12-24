@@ -33,7 +33,7 @@ function pretty(body: string) {
 }
 
 export function EventScreen({ id, onDenied }: { id: string; onDenied: () => void }) {
-  const { data, error, reload } = useResource<EventDetail>(`/events/${encodeURIComponent(id)}`, 10_000, onDenied);
+  const { data, error, reload } = useResource<EventDetail>(`/events/${encodeURIComponent(id)}`, 3_000, onDenied);
   const back = <BackHome />;
   if (error && !data) return <>{back}<Failed error={error} retry={reload} /></>;
   if (!data) return <>{back}<Loading label="Loading the event" /></>;
@@ -46,6 +46,9 @@ export function EventScreen({ id, onDenied }: { id: string; onDenied: () => void
   const missing = latest.filter((d) => !received.has(d.destination_id)).map((d) => d.destination_name);
   const headline = deliveries.length === 0 ? "No app asks for these, so it was only saved"
     : missing.length === 0 ? "Every app has this event" : `${missing.join(" and ")} ${missing.length === 1 ? "does" : "do"} not have this event`;
+  // Nothing has gone wrong yet: it is simply still on its way.
+  const onItsWay = missing.length > 0 && latest.every((d) => received.has(d.destination_id)
+    || ((d.status === "pending" || d.status === "in_flight") && d.attempt_count === 0 && !d.paused && !d.failing_since));
   const app = (deliveryId: string) => deliveries.find((d) => d.id === deliveryId)?.destination_name ?? "The app";
   const size = new Blob([event.body]).size;
 
@@ -54,7 +57,7 @@ export function EventScreen({ id, onDenied }: { id: string; onDenied: () => void
       {back}
       {error && <Failed error={error} retry={reload} stale />}
       <div className="headline">
-        <h1 tabIndex={-1}>{headline}</h1>
+        <h1 tabIndex={-1}>{onItsWay ? "Latch is sending this event" : headline}</h1>
         <p>
           {event.type} from {sourceName(event.source)}, arrived {time(event.received_at)}.
           {who && <> About <Link to={`/?customer=${encodeURIComponent(who)}`}>{who}</Link>.</>}

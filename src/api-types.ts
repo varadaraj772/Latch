@@ -149,3 +149,31 @@ export interface EventDetail {
   deliveries: Delivery[];
   attempts: Attempt[];
 }
+
+/** GET /api/playground: the practice apps, and what became of their events in the last hour. */
+export interface Practice {
+  apps: {
+    id: string;
+    name: string;
+    mode: "ok" | "fail" | "slow" | "hang";
+    paused: number;
+    clock: "standard" | "fast";
+    failing_since: number | null;
+    /** Names of the sources whose events it gets, comma separated. */
+    gets: string | null;
+    received: number;
+    waiting: number;
+    not_sent: number;
+  }[];
+}
+
+/** POST /api/playground/events */
+export interface SampleSent {
+  id: string;
+  provider: "stripe" | "shopify" | "github";
+  type: string;
+  /** Who the made-up event is about. */
+  about: string;
+  /** How many apps it is being sent to. */
+  apps: number;
+}

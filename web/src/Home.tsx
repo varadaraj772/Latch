@@ -395,7 +395,11 @@ function Overview({ lookup, onDenied }: { lookup: ReactNode; onDenied: () => voi
       {items.length === 0 && (
         <p className="muted">Expected something that is not here? The <Link to="/recovery">recovery guide</Link> says how to get it back.</p>
       )}
-      {practice.length > 0 && <p className="muted practice">Practice apps run by Latch, with made-up data: {practice.join(", ")}.</p>}
+      {practice.length > 0 && (
+        <p className="muted practice">
+          Practice apps run by Latch, with made-up data: {practice.join(", ")}. <Link to="/try">Send them events</Link>
+        </p>
+      )}
     </>
   );
 }
