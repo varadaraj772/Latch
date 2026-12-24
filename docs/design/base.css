@@ -1,0 +1,19 @@
+/* Only what all three share: reset, focus, dialog, and the mockup label. */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #2f7d5b; outline-offset: 2px; }
+dialog { border: 1px solid #17392b; border-radius: 4px; max-width: 440px; width: calc(100vw - 32px); padding: 24px; background: #fbf9f3; color: #1c241f; }
+dialog::backdrop { background: rgb(16 36 27 / .45); }
+dialog h2 { font-size: 20px; margin-bottom: 12px; }
+dialog p { margin-bottom: 10px; line-height: 1.5; }
+.choices { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.primary { background: #17392b; color: #fbf9f3; border: 1px solid #17392b; border-radius: 3px; padding: 9px 16px; font-weight: 600; }
+.quiet { background: transparent; border: 1px solid #9aa79a; border-radius: 3px; padding: 9px 16px; }
+.mocknote { font: 12px/1 ui-monospace, Menlo, monospace; color: #5d6b60; text-align: center; padding: 28px 12px 40px; }
+pre { margin: 0; font: 12px/1.6 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

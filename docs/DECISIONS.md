@@ -135,6 +135,12 @@ mode, and probes do not count against retry limits. **Open to challenge.**
 
 The PO also directed that spare time goes to design, not new features.
 
+## Visual direction (mockups in [design/](design/index.html))
+
+| Options | Ordered by | PO choice |
+|---|---|---|
+| A. Logbook · B. Triage desk · C. Who is waiting | time · problem · customer | **Not yet chosen** |
+
 ## Open
 
 - Workers Free or Paid. AI recommends starting on Free.

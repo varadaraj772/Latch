@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latch A: Logbook</title><link rel="stylesheet" href="base.css"><style>
+:root{--paper:#f7f4ea;--ink:#1c241f;--forest:#17392b;--muted:#5d6b60;--rule:#d5d6c6;--red:#a12d23;--amber:#8a5200}
+body{background:var(--paper);color:var(--ink);font:17px/1.55 "Iowan Old Style","Charter","Palatino Linotype",Georgia,serif}
+.mono,time,pre{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+header{max-width:860px;margin:0 auto;padding:22px 24px 14px;display:flex;gap:22px;align-items:baseline;flex-wrap:wrap;border-bottom:3px double var(--forest)}
+header b{font-size:21px;letter-spacing:.01em;color:var(--forest);margin-right:auto}
+header a{text-decoration:none;color:var(--muted);font-size:16px}
+header a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+main{max-width:860px;margin:0 auto;padding:0 24px}
+h1{font-weight:400;font-size:34px;line-height:1.2;padding:34px 0 6px;max-width:19em}
+.lede{color:var(--muted);padding-bottom:26px}
+.entry{display:grid;grid-template-columns:86px 1fr;border-top:1px solid var(--rule);padding:22px 0}
+.entry>time{font-size:13px;color:var(--muted);padding-top:6px}
+.entry>div{border-left:2px solid var(--rule);padding-left:22px;position:relative;min-width:0}
+.entry>div::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.down>div::before{background:var(--red)} .dead>div::before{background:var(--amber)}
+.down>div{border-left-color:var(--red)} .dead>div{border-left-color:var(--amber)}
+h2{font-size:22px;line-height:1.3}
+.down h2{color:var(--red)} .dead h2{color:var(--amber)}
+.said{margin:6px 0;max-width:36em}
+.names{margin:12px 0 4px;border-top:1px dotted var(--rule)}
+.names li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dotted var(--rule);padding:6px 0;font-size:15px}
+.names span:first-child{overflow-wrap:anywhere} .names span:last-child{color:var(--muted);white-space:nowrap;font-size:13px}
+.act{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.act a{font-size:15px;color:var(--forest)}
+.note{font-size:14px;color:var(--muted)}
+form{display:flex;gap:8px;padding:20px 0 4px}
+input{flex:1;min-width:0;background:transparent;border:0;border-bottom:2px solid var(--forest);padding:8px 0;font-size:19px}
+.log li a{display:grid;grid-template-columns:86px 92px 1fr auto;gap:8px;padding:9px 0;border-bottom:1px solid var(--rule);text-decoration:none;font-size:15px;align-items:baseline}
+.log time,.log .src{font-size:12px;color:var(--muted)} .log .what{min-width:0;overflow-wrap:anywhere} .log small{color:var(--muted);display:block;font-size:13px}
+.st{font-size:13px;font-style:italic;text-align:right} .st.waiting,.st.failed{color:var(--red)} .st.dead{color:var(--amber)} .st.delivered{color:var(--muted)}
+details{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px 0;margin:8px 0 0}
+summary{cursor:pointer}
+details pre{max-height:320px;overflow:auto;margin-top:10px}
+.empty{padding:60px 0 10px} .empty h1{padding-top:0}
+@media(max-width:720px){
+ body{font-size:16px} header{padding:16px 16px 10px;gap:16px} header b{width:100%} main{padding:0 16px} h1{font-size:27px;padding-top:22px}
+ .entry{grid-template-columns:1fr} .entry>time{padding:0 0 6px 18px} .entry>div{padding-left:16px}
+ .log li a{grid-template-columns:52px 1fr auto} .log .src{display:none}
+}
+</style></head><body>
+<header><b>Latch</b><a href="#home" data-nav="home">Needs you</a><a href="#events" data-nav="events">Log</a><a href="#empty" data-nav="empty">Quiet day</a></header>
+<main id="m"></main>
+<script src="data.js"></script><script src="common.js"></script><script>
+const L=LATCH,c=L.clock;
+const entry=(p)=>{const a=p.affected,down=p.kind==="down";return `<section class="entry ${p.kind}"><time>${down?c(p.app.since):c(p.rows[0].e.t)}</time><div>
+ <h2>${p.title}</h2>
+ <p class="said">${down?`${p.app.last}${p.app.detail?`: <span class="mono" style="font-size:14px">${esc(p.app.detail)}</span>`:""}. <b>${p.rows.length} deliveries are held</b> and will be sent by themselves when it answers again. Each is kept for 24 hours; the oldest until ${c(p.app.since)} tomorrow.`:`Every retry failed while other events got through. <b>Latch has stopped trying</b> and waits for you.`}</p>
+ <p class="note">Affected: ${L.records(a)}.</p>
+ <ul class="names">${a.records.slice(0,4).map(r=>`<li><span>${r.email}</span><span>${r.source} · ${r.count} held</span></li>`.replace(" held",down?" held":" failed")).join("")}</ul>
+ <div class="act">${down?`<a href="#incident/${p.id}">All ${a.records.length} customer records</a><a href="#event">Open an affected event</a><button class="quiet">Pause this app</button>`:`<button class="primary" data-replay>Replay ${p.rows.length}</button><a href="#event">See what came back</a>`}</div>
+ ${down?`<p class="note" style="margin-top:10px">Alert sent to Slack at ${c(p.app.alerted)}.</p>`:""}
+</div></section>`};
+const search=`<form onsubmit="location.hash='find';return false"><input aria-label="Customer email or ID" placeholder="Find a customer by email or ID" value=""><button class="quiet">Find</button></form>`;
+const line=(e)=>{const s=Object.values(e.deliveries);const w=s.filter(x=>x==="waiting").length,d=s.filter(x=>x==="dead").length;return `<li><a href="#event"><time>${c(e.t)}</time><span class="src">${e.source}</span><span class="what">${e.type}<small>${L.who(e)}</small></span><span class="st ${d?"dead":w?"waiting":"delivered"}">${d?"gave up":w?`held for ${w}`:"delivered"}</span></a></li>`};
+function render(v,id){const m=$("#m");
+ if(v==="home") m.innerHTML=`${search}<h1>Three things need you. Two apps are not receiving events.</h1><p class="lede">As of ${c(L.NOW)}. Nothing accepted has been lost: ${L.rows.filter(r=>r.status==="waiting").length} deliveries are held, ${L.rows.filter(r=>r.status==="dead").length} have stopped.</p>${L.problems.map(entry).join("")}<section class="entry"><time>${c(L.NOW)}</time><div><h2>Shop app is receiving normally</h2><p class="said note">${L.rows.filter(r=>r.app==="shop"&&r.status==="delivered").length} delivered since 08:00.</p></div></section>`;
+ else if(v==="incident"){const p=L.problems.find(x=>x.id===id)??L.problems[0];m.innerHTML=`<h1>${p.title}</h1><p class="lede">${L.records(p.affected)}. One person may appear in both Stripe and Shopify.</p><ul class="names">${p.affected.records.map(r=>`<li><span>${r.email}<br><small class="note mono">${r.id??"guest, no ID"}</small></span><span>${r.source} · ${r.count} · since ${c(r.first)}</span></li>`).join("")}</ul>`}
+ else if(v==="events"||v==="find"){const list=v==="find"?L.events.filter(e=>e.subject?.email==="priya.nair@example.com"&&e.source==="Stripe"):L.events.slice().reverse().slice(0,120);m.innerHTML=`${search}<h1>${v==="find"?"priya.nair@example.com":"Log"}</h1><p class="lede">${v==="find"?`${list.length} ${list.length===1?"event":"events"} from Stripe for this email.`:`${L.events.length} events since 08:00. Showing the latest ${list.length}.`}</p><ul class="log">${list.map(line).join("")}</ul>${v==="events"?`<p class="act"><button class="quiet">Older events</button></p>`:""}`}
+ else if(v==="event") m.innerHTML=`<h1>${L.paid.subject.email} paid, but Fulfilment never got it.</h1><p class="lede mono" style="font-size:13px">${L.paid.type} · Stripe · ${L.paid.id} · ${L.size(L.paid.size)}</p>${L.attempts.map(a=>`<section class="entry ${a.ok?"":"down"}"><time>${c(a.t)}</time><div><h2 style="font-size:18px">${L.apps.find(x=>x.id===a.app).name}: ${a.ok?"delivered":"failed with "+a.result}</h2><p class="note">Attempt ${a.n}${a.probe?" (a check while the app was down)":""} · ${a.ms} ms</p><pre>${esc(a.body)}</pre></div></section>`).join("")}<section class="entry down"><time>next</time><div><p>Held. Sends by itself when Fulfilment app answers.</p></div></section><details><summary>What arrived (${L.size(L.paid.size)})</summary><pre>${esc(JSON.stringify(L.payload,null,2))}</pre></details>`;
+ else m.innerHTML=`<div class="empty"><h1>Nothing needs you.</h1><p class="lede">All three apps are receiving.</p></div>${L.sources.map(s=>`<section class="entry"><time>${c(s.last)}</time><div><p>Last event from ${s.name}.</p></div></section>`).join("")}<div class="empty"><h2>On the first day</h2><p class="said">No events yet. Send a sample from the playground to see one arrive and be delivered.</p><p class="act"><button class="primary">Send a sample event</button></p></div>`;
+}
+start(render);
+</script></body></html>

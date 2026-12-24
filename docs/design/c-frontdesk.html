@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latch C: Who is waiting</title><link rel="stylesheet" href="base.css"><style>
+:root{--paper:#faf8f1;--ink:#17201b;--forest:#17392b;--sage:#e3e9de;--muted:#566459;--rule:#cfd5c6;--red:#a12d23;--amber:#8a5200}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+.mono,pre{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.top{background:var(--forest);color:#f3f2e9;padding:16px max(20px,calc(50% - 560px)) 30px}
+.top nav{display:flex;gap:22px;align-items:baseline;margin-bottom:26px} .top nav b{margin-right:auto;font-size:18px}
+.top nav a{color:#b9c9be;text-decoration:none;font-size:14px} .top nav a[aria-current]{color:#fff;border-bottom:2px solid #fff}
+label{display:block;font-size:26px;font-weight:600;margin-bottom:12px;letter-spacing:-.01em}
+.find{display:flex;gap:8px;max-width:640px} .find input{flex:1;min-width:0;border:0;border-radius:3px;padding:14px 16px;font-size:18px;color:var(--ink);background:#fbfaf4}
+.find button{background:#e3e9de;color:var(--forest);border:0;border-radius:3px;padding:0 20px;font-weight:700}
+.apps[hidden]{display:none} .apps{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--rule)}
+.apps>div{padding:14px 20px;border-right:1px solid var(--rule);border-top:5px solid #5f9c7c;min-width:0}
+.apps .down{border-top-color:var(--red);background:#f6e9e4} .apps .warn{border-top-color:var(--amber);background:#f5eddc}
+.apps b{display:block} .apps p{font-size:13px;color:var(--muted)}
+.apps button{margin-top:8px;padding:6px 12px;font-size:13px}
+main{max-width:1160px;margin:0 auto;padding:0 20px}
+h2{font-size:30px;font-weight:600;letter-spacing:-.02em;padding-top:30px;line-height:1.2}
+.sub{color:var(--muted);padding:4px 0 16px}
+.person{border-top:1px solid var(--rule)}
+.person summary{display:grid;grid-template-columns:minmax(0,2fr) 90px minmax(0,1.6fr) 90px;gap:12px;padding:14px 4px;cursor:pointer;align-items:center;list-style:none}
+.person summary::-webkit-details-marker{display:none}
+.person summary b{overflow-wrap:anywhere;font-weight:600} .person summary small{display:block;color:var(--muted);font-size:12px}
+.person[open]{background:var(--sage)} .person .more{padding:4px 12px 16px;font-size:14px}
+.pill{font-size:13px;font-weight:700} .pill.waiting{color:var(--red)} .pill.dead{color:var(--amber)} .pill.delivered{color:var(--muted);font-weight:500}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);text-decoration:none;font-size:14px}
+.row small{display:block;color:var(--muted)}
+.steps{display:grid;gap:0;margin-top:8px} .step{display:grid;grid-template-columns:180px minmax(0,1fr);gap:20px;border-top:1px solid var(--rule);padding:14px 0}
+details.raw{border-block:1px solid var(--rule);padding:12px 0;margin-top:16px} details.raw pre{max-height:360px;overflow:auto;margin-top:10px}
+.empty{padding:50px 0}
+@media(max-width:760px){
+ .apps{grid-template-columns:1fr} .apps>div{border-top:0;border-left:5px solid #5f9c7c;border-bottom:1px solid var(--rule);padding:10px 16px} .apps .down{border-left-color:var(--red)} .apps .warn{border-left-color:var(--amber)} .apps .ok{display:none}
+ label{font-size:21px} h2{font-size:23px;padding-top:22px} .top{padding-bottom:20px} .top nav{margin-bottom:18px;gap:16px}
+ .person summary{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px} .person summary>span:nth-child(3){grid-column:1/-1;font-size:13px;color:var(--muted)}
+ .step{grid-template-columns:1fr;gap:4px}
+}
+</style></head><body>
+<div class="top"><nav><b>Latch</b><a href="#home" data-nav="home">Waiting</a><a href="#events" data-nav="events">Events</a><a href="#empty" data-nav="empty">Quiet day</a></nav>
+<form onsubmit="location.hash='find';return false"><label for="s">Did a customer write in?</label><div class="find"><input id="s" placeholder="Email or customer ID"><button>Look up</button></div></form></div>
+<div class="apps" id="apps"></div><main id="m"></main>
+<script src="data.js"></script><script src="common.js"></script><script>
+const L=LATCH,c=L.clock,name=(id)=>L.apps.find(a=>a.id===id).name;
+const stuck=L.rows.filter(r=>r.status!=="delivered"),who=L.affected(stuck);
+function apps(quiet){$("#apps").innerHTML=quiet?L.apps.map(a=>`<div><b>${a.name}</b><p>Receiving</p></div>`).join(""):L.problems.map(p=>p.kind==="down"?`<div class="down"><b>${p.title}</b><p>Since ${c(p.app.since)}. ${p.rows.length} held, sent automatically on recovery.</p><button class="quiet">Pause or edit</button></div>`:`<div class="warn"><b>${p.title}</b><p>Stopped retrying. The rest get through.</p><button class="primary" data-replay>Replay ${p.rows.length}</button></div>`).join("")}
+const person=(r,open)=>{const ev=stuck.filter(x=>x.e.source===r.source&&x.e.subject?.email===r.email);const dead=ev.some(x=>x.status==="dead");return `<details class="person" ${open?"open":""}><summary><span><b>${r.email}</b><small class="mono">${r.source} · ${r.id??"guest, no ID"}</small></span><span class="pill ${dead?"dead":"waiting"}">${dead?"Stopped":"Held"}</span><span>${[...r.apps].map(name).join(" and ")} ${dead?"rejected":r.apps.size>1?"have not received":"has not received"} ${r.count} ${r.count===1?"event":"events"}</span><span class="mono">${c(r.first)}</span></summary><div class="more">${ev.slice(0,6).map(x=>`<a class="row" href="#event"><span class="mono">${c(x.e.t)}</span><span>${x.e.type}<small>to ${name(x.app)}</small></span><span class="pill ${x.status}">${x.status==="dead"?"Stopped":"Held"}</span></a>`).join("")}</div></details>`};
+function render(v){const m=$("#m");apps(v==="empty");$("#apps").hidden=v!=="home"&&v!=="empty";
+ if(v==="home") m.innerHTML=`<h2>${who.records.length} customer records are waiting on something.</h2><p class="sub">${L.records(who)}. Longest waiting first. One person may appear in both Stripe and Shopify.</p>${who.records.map(r=>person(r)).join("")}<p class="sub" style="padding-top:16px">${who.unidentified} stuck events name no customer. <a href="#events">See them in Events</a>.</p>`;
+ else if(v==="find"){const r=who.records.filter(r=>r.email==="priya.nair@example.com");m.innerHTML=`<h2>Yes, Priya's order is held.</h2><p class="sub">Stripe took the payment at ${c(L.paid.t)}. Fulfilment app has not received it. It will be sent when the app answers.</p>${r.map(x=>person(x,true)).join("")}`}
+ else if(v==="events"){const list=L.events.slice().reverse().slice(0,150);m.innerHTML=`<h2>${L.events.length} events since 08:00</h2><p class="sub">Latest ${list.length} shown.</p>${list.map(e=>{const s=Object.values(e.deliveries);const k=s.includes("dead")?"dead":s.includes("waiting")?"waiting":"delivered";return `<a class="row" href="#event"><span class="mono">${c(e.t)}</span><span>${e.type}<small>${e.source} · ${L.who(e)}</small></span><span class="pill ${k}">${k==="dead"?"Stopped":k==="waiting"?"Held":"Delivered"}</span></a>`}).join("")}<p style="padding-top:14px"><button class="quiet">Older events</button></p>`}
+ else if(v==="event") m.innerHTML=`<h2>${L.paid.subject.email} paid, but Fulfilment never got it.</h2><p class="sub mono" style="font-size:13px">${L.paid.type} · Stripe · ${L.paid.id} · ${L.size(L.paid.size)}</p><div class="steps">${["ful","rcp","shop"].map(app=>`<div class="step"><div><b>${name(app)}</b><br><span class="pill ${L.paid.deliveries[app]}">${L.paid.deliveries[app]==="waiting"?"Held":"Delivered"}</span></div><div>${L.attempts.filter(a=>a.app===app).map(a=>`<p class="mono" style="font-size:12px">${c(a.t)} attempt ${a.n}${a.probe?" (check)":""} · ${a.result} · ${a.ms} ms</p><pre style="color:var(--muted)">${esc(a.body)}</pre>`).join("")}</div></div>`).join("")}</div><details class="raw"><summary>What arrived (${L.size(L.paid.size)})</summary><pre>${esc(JSON.stringify(L.payload,null,2))}</pre></details>`;
+ else m.innerHTML=`<div class="empty"><h2>No one is waiting on anything.</h2><p class="sub">${L.sources.map(s=>`Last from ${s.name} at ${c(s.last)}`).join(". ")}.</p><h2 style="font-size:20px">On the first day</h2><p class="sub">No events yet. Send a sample to see one arrive and be delivered.</p><button class="primary">Send a sample event</button></div>`;
+}
+start(render);
+</script></body></html>
