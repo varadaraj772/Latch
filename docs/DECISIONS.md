@@ -1,49 +1,95 @@
 # Decision log
 
-Owner: product owner (PO). Proposals come from the AI engineering partner (AI).
-"Accepted" means the PO agreed. "Proposed" means awaiting PO approval.
+PO = product owner (makes decisions). AI = engineering partner (researches and proposes).
 
-## Accepted (PO, 2026-12-24)
+**Order of work, as it happened (all 2026-12-24):** first assessment → PO review with six
+changes → plan revision 2 → PO approval with changes → plan revision 3 → deployment spike →
+research and three product directions. **Research came after the spike, not before.**
+This log was put into its current form at that last step.
 
-| # | Decision | Origin | Reason |
+## Product direction: A, triage queue (PO, 2026-12-24)
+
+| Options ([RESEARCH.md](RESEARCH.md) section 5) | PO choice |
+|---|---|
+| A. Triage queue · B. Customer ledger · C. Outage recovery | **A** |
+
+The PO's view, which the choice rests on:
+
+- **Riya's most urgent moment:** a customer says they paid and got nothing, and she needs to know what failed, who else is affected and how to safely resend.
+- **Feel:** calm and plain, like an incident log. What needs her comes first.
+
+## Decisions
+
+"None presented" means no alternative was put forward at the time.
+
+| # | Decision | Options | PO chose | Proposed by |
+|---|---|---|---|---|
+| D1 | Frontend | Next.js (PO's starting proposal); Vite + React | Vite + React: 10 ms CPU on Workers Free, no server rendering need | AI |
+| D2 | API router | None presented | Hono | AI |
+| D3 | System of record | Rely on the queue; D1 rows as outbox with Queues only signalling | D1 | AI |
+| D4 | Extra feature | Incident Impact View (PO's proposal); affected customers | Affected customers | AI |
+| C1 | Alerting | No alert (AI's first plan); one per failed delivery (rejected in the request); one per incident | One per incident | PO |
+| C2 | Home screen | Separate overview and incidents; one "what needs you" screen | One screen | PO |
+| C3 | UI time and process | 2.5 h, no visual step (AI); 3 visual directions then at least 3.5 h | 3 directions, 3.5 h | PO |
+| C4 | Customer matching | Undefined (AI's first plan); exact email across providers, "Unidentified" bucket, repositories separate | Accepted as written | PO asked, AI defined |
+| C5 | Missed events | Nothing (AI's first plan); recovery guide per source | Recovery guide | PO asked, AI defined |
+| C6 | Ordering | Unstated (AI's first plan); no guarantee | No guarantee | PO asked, AI defined |
+| R1 | Per-destination in-flight cap | Cut to save time (AI); keep and test | Keep | PO |
+| R2 | Incident trigger | 3rd failed attempt (AI); dead delivery, or failing with no success for 15 min | Latter; AI set 60 s for the fast preset | PO |
+| R3 | Sources and destinations | Manage both in UI; destinations in UI, sources by command line | Latter | AI, PO confirmed |
+| R4 | Schedule | 13 h (AI suggested); hold at 12 h with cuts | 12 h | PO |
+| R5 | Destination signing secrets | Encrypt at application level; store as is for the demo | Store as is, never return after creation, list as known problem | AI, PO added conditions |
+| R6 | Alert guarantee | At most once; at least once | At least once | AI, PO accepted |
+| R7 | Source screen, retry settings, replay pacing | Build; cut | Cut: seeded sources, two presets, cap of 500 | AI |
+| R8 | The company's brief in the repo | Track it; keep it out | Untracked and removed from the unpushed commit | PO |
+
+## Where the PO overruled the AI
+
+| AI position | PO decision | Effect |
+|---|---|---|
+| First plan had no alert | Persistent failures need one (C1) | Added |
+| Separate overview and incidents screens | One "needs you" screen (C2) | Simpler and sharper |
+| 2.5 h of UI, straight to code | Visual directions first, 3.5 h (C3) | Cuts elsewhere |
+| First plan left customer matching, missed events and ordering undefined | Define all three (C4-C6) | Added sections |
+| Cut the in-flight cap | Keep it (R1) | The spike later showed isolation is a real problem |
+| Open incidents on the 3rd attempt | Wait for dead or 15 minutes (R2) | Fewer false alarms |
+| Allow 13 h | Stay at 12 (R4) | Further cuts |
+| Proceeded to build planning without research or product directions | Do both before the scaffold | This step |
+
+## AI errors
+
+- Did not read `ASSIGNMENT.md` when it appeared, and committed it with `git add -A`. Removed from the commit before any push.
+- Planned around one product direction without offering alternatives.
+
+## Cuts accepted to pay for research and the isolation test (PO, 2026-12-24)
+
+| Cut | Hours (estimate) | PO condition |
+|---|---|---|
+| Recovery guide is a documentation page, not an in-app screen | 0.5 | Linked from the app |
+| No merging one person across Stripe and Shopify (reverses that part of C4) | 0.35 | The UI must not claim a count of unique people |
+| Bulk replay only from an incident | 0.25 | |
+| No manual incident close; destination name and preset fixed after creation | 0.15 | |
+| Events filtered by status and destination (the AI proposed status only) | 0.1 | Destination filter added by PO |
+| README and ARCHITECTURE reuse PLAN and RESEARCH text | 0.15 | See gap G7 |
+
+## Open: gaps found when the company brief arrived
+
+The brief was added after plan revision 3 and research. None changes direction A. All are
+**undecided**; the resolutions are AI proposals.
+
+| # | Gap | Proposed resolution | Hours (guess) |
 |---|---|---|---|
-| D1 | Vite + React instead of Next.js | AI | 10 ms CPU on Workers Free; no SEO or server-rendering need |
-| D2 | Hono for the Worker API | AI | Small router for one Worker |
-| D3 | D1 is the source of truth; Queues only signal work | AI | Free queue retention is 24 h; delivery rows act as the outbox |
-| D4 | Extra feature is affected customers | AI | The problem statement says the engineer cannot tell which customers were affected |
-
-## Changes requested by the PO on review of the first plan (2026-12-24)
-
-The first plan was not approved. The requirement in each row is the PO's and the
-resolution is the AI's. Status of these is in the next section.
-
-| # | PO requirement | Proposed resolution |
-|---|---|---|
-| C1 | Requirement 3 is not met without an alert: one Slack-compatible notification when an incident opens, sent once, not per failed delivery | One alert per incident, enforced by one open incident per destination. Opens on a 3rd failed attempt or a dead delivery. **Caveat for PO:** a crash between Slack accepting and Latch recording sends it twice |
-| C2 | Home screen is "what needs you", replacing overview and incidents screens | "Needs you" home; incident detail is a drill-in |
-| C3 | 3 visual directions before UI code; UI gets at least 3.5 h incl. phone, keyboard, loading and empty states | 0.5 h for directions plus 3.5 h build |
-| C4 | Define customer matching: no ID, same person across Stripe and Shopify, GitHub | Exact normalised email only across providers; "Unidentified" bucket; repositories are not customers |
-| C5 | What Riya can do per provider when Latch may have missed events; smallest useful version | Copyable recovery guide per source; no provider API keys or calls |
-| C6 | State the ordering guarantee | No ordering guarantee; consumers check current state |
-| C7 | Revised plan fits 12 h and states the cuts | Exactly 12.0 h with no slack; cuts and cut order in [PLAN.md](PLAN.md) |
-
-## Approval of revision 2, with changes (PO, 2026-12-24)
-
-Spike approved. C1-C7 accepted as amended below.
-
-| # | Decision (PO) | Note |
-|---|---|---|
-| R1 | Keep the per-destination in-flight cap; test that a healthy destination is prompt while another hangs | Requirement 6 depends on it. Reverses proposed cut P1 |
-| R2 | No incident on the third attempt. Open on a dead delivery, or no success and failing for 15 minutes; much shorter window on the fast preset | Replaces the trigger in C1. AI set the fast window to 60 s |
-| R3 | A destination can be added and sources routed to it in the UI; adding a source is documented | Confirmed in PLAN section 9 |
-| R4 | Stay at 12 h; cut heartbeat-gap detection and resolved-incident history | AI also cut subject/time event filters and folded the simulator step into the spike |
-| R5 | Unencrypted destination secrets acceptable for the demo; never returned after creation; listed as a known problem | Accepts cut P4 |
-| R6 | "Sent at least once" is the alert wording | Settles the caveat in C1 |
-
-Cuts P2 (no source screen), P3 (retry presets) and P5 (no replay pacing) stand.
+| G1 | No way to look up the complaining customer: subject filtering and payload search were both cut | Exact lookup by customer email or ID on the Events screen | 0.25 |
+| G2 | More services are coming, but a new source needs the command line, and a new provider needs code | A generic HMAC source type, added in the UI (reopens R3 and R7) | 0.6 |
+| G3 | With 1 h backoff cap, a destination back after 20 minutes can wait about 40 more | Cap at 10 min with 10 attempts; a success releases that destination's waiting retries | 0.2 |
+| G4 | Reviewers must fail a receiver and bring it back; the plan does not say where that switch lives | A behaviour switch on each simulator destination, applied when each request is sent | 0.15 |
+| G5 | The alert goes to the sink, which reviewers cannot read | Show the alert text and send status on the incident | 0.1 |
+| G6 | Not scheduled: demo video, Paxel report, PROMPTS.md, publishing the repo, hours spent | Schedule them | 1.0 |
+| G7 | PRODUCT and ARCHITECTURE must be short and in the PO's own words; the accepted docs cut assumes reuse | AI drafts answers as notes, PO writes the two pages | PO time |
+| G8 | Raw sessions must be submitted; they contain the brief's text and email addresses | Redact both when exporting | 0.2 |
+| G9 | Long payloads and hundreds of events are not named in the screen plan | Pagination and a collapsible payload view, inside the UI hours | 0 |
 
 ## Open
 
 - Workers Free or Paid. AI recommends starting on Free.
 - Reviewer access. AI recommends one access key supplied with the submission.
-- Whether the assignment mandates any part of the original stack.
