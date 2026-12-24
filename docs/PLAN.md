@@ -99,8 +99,8 @@ An object is billed for the time it waits on a request (128 MB, so 0.128 GB x se
 **Without protection**, a destination that always hangs keeps its object busy all day:
 86,400 s x 0.128 = 11,059 GB-s. Two need 22,118, over the 13,000 allowance.
 
-**Probe mode.** After 3 consecutive failures a destination gets one request at a time:
-30 s after the failure, then doubling to every 5 minutes. Other deliveries wait without
+**Probe mode.** Each consecutive failure lowers the limit by one (3, 2, 1). After 3 a
+destination is only probed: 30 s after the failure, then doubling to every 5 minutes. Other deliveries wait without
 using attempts, and go dead after the 1 hour window. One success ends probe mode and
 releases them all.
 

@@ -1,0 +1,123 @@
+import { env as workerEnv, exports } from "cloudflare:workers";
+import { hmac } from "../src/crypto";
+import type { Env } from "../src/env";
+
+export const env = workerEnv as unknown as Env;
+const worker = (exports as unknown as { default: Fetcher }).default;
+
+export type Mode = "ok" | "fail" | "slow" | "hang";
+type Provider = "stripe" | "shopify" | "github" | "generic";
+
+const unique = () => crypto.randomUUID().slice(0, 8);
+
+export async function addSource(provider: Provider = "github") {
+  const id = `src-${unique()}`;
+  const token = `token-${id}`;
+  const config =
+    provider === "generic"
+      ? JSON.stringify({ signatureHeader: "x-signature", encoding: "hex", eventIdHeader: "x-event-id" })
+      : null;
+  await env.DB.prepare(
+    "INSERT INTO sources (id, name, provider, ingest_token, secret_name, secret, config_json) VALUES (?,?,?,?,?,?,?)",
+  )
+    .bind(
+      id, id, provider, token,
+      provider === "generic" ? null : `SECRET_${provider.toUpperCase()}`,
+      provider === "generic" ? "test-generic-secret" : null,
+      config,
+    )
+    .run();
+  return { id, token, provider };
+}
+export type Source = Awaited<ReturnType<typeof addSource>>;
+
+export async function addDestination(sources: Source[], mode: Mode = "ok", profile: "fast" | "standard" = "fast") {
+  const id = `dst-${unique()}`;
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO destinations (id, name, url, kind, sim_mode, signing_secret, retry_profile, created_at)
+       VALUES (?1, ?1, '', 'simulator', ?2, 'whsec-test', ?3, ?4)`,
+    ).bind(id, mode, profile, Date.now()),
+    ...sources.map((source) =>
+      env.DB.prepare("INSERT INTO routes (source_id, destination_id) VALUES (?, ?)").bind(source.id, id),
+    ),
+  ]);
+  return id;
+}
+
+export async function signedHeaders(provider: Provider, body: string, eventId: string): Promise<Record<string, string>> {
+  switch (provider) {
+    case "stripe": {
+      const t = Math.floor(Date.now() / 1000);
+      return { "stripe-signature": `t=${t},v1=${await hmac("test-stripe-secret", `${t}.${body}`, "hex")}` };
+    }
+    case "shopify":
+      return {
+        "x-shopify-hmac-sha256": await hmac("test-shopify-secret", body, "base64"),
+        "x-shopify-webhook-id": eventId,
+        "x-shopify-topic": "orders/create",
+      };
+    case "github":
+      return {
+        "x-hub-signature-256": `sha256=${await hmac("test-github-secret", body, "hex")}`,
+        "x-github-delivery": eventId,
+        "x-github-event": "push",
+      };
+    case "generic":
+      return { "x-signature": await hmac("test-generic-secret", body, "hex"), "x-event-id": eventId };
+  }
+}
+
+export async function post(source: Source, body: string, headers: Record<string, string>) {
+  return worker.fetch(`https://latch.test/in/${source.token}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body,
+  });
+}
+
+export async function emit(source: Source, eventId = crypto.randomUUID() as string, payload: object = {}) {
+  const body = JSON.stringify({ id: eventId, type: "test.event", ...payload });
+  return post(source, body, await signedHeaders(source.provider, body, eventId));
+}
+
+export const stub = (destinationId: string) => env.DEST.get(env.DEST.idFromName(destinationId));
+export const drain = (destinationId: string) => stub(destinationId).drain(destinationId);
+
+export const setMode = (destinationId: string, mode: Mode) =>
+  env.DB.prepare("UPDATE destinations SET sim_mode = ? WHERE id = ?").bind(mode, destinationId).run();
+
+/** Skips waiting: makes every retry and probe for a destination due now. */
+export const makeDue = (destinationId: string) =>
+  env.DB.batch([
+    env.DB.prepare("UPDATE deliveries SET next_attempt_at = 0 WHERE destination_id = ? AND status = 'pending'")
+      .bind(destinationId),
+    env.DB.prepare("UPDATE destinations SET probe_at = NULL WHERE id = ?").bind(destinationId),
+  ]);
+
+export async function deliveries(destinationId: string) {
+  const { results } = await env.DB.prepare(
+    "SELECT id, status, attempt_count, dead_reason, completed_at, created_at FROM deliveries WHERE destination_id = ?",
+  )
+    .bind(destinationId)
+    .all<{ id: string; status: string; attempt_count: number; dead_reason: string | null; completed_at: number | null; created_at: number }>();
+  return results;
+}
+
+export async function attempts(destinationId: string) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.* FROM attempts a JOIN deliveries d ON d.id = a.delivery_id
+     WHERE d.destination_id = ? ORDER BY a.started_at, a.number`,
+  )
+    .bind(destinationId)
+    .all<{ delivery_id: string; number: number; started_at: number; finished_at: number | null; outcome: string | null; http_status: number | null; response_snippet: string | null }>();
+  return results;
+}
+
+export async function until(check: () => Promise<boolean>, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error("Condition was not met in time");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
