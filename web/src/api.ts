@@ -14,7 +14,10 @@ export function takeKeyFromLink() {
 }
 
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -24,17 +27,41 @@ export async function api<T>(path: string, body?: object): Promise<T> {
   try {
     response = await fetch(`/api${path}`, {
       method: body ? "POST" : "GET",
-      headers: { authorization: `Bearer ${savedKey() ?? ""}`, ...(body && { "content-type": "application/json" }) },
+      headers: {
+        authorization: `Bearer ${savedKey() ?? ""}`,
+        ...(body && { "content-type": "application/json" }),
+      },
       body: body && JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "Latch could not be reached. Check your connection.");
   }
-  const data = (await response.json().catch(() => null)) as { error?: string } | null;
-  if (!response.ok) throw new ApiError(response.status, data?.error ?? `Latch answered ${response.status}`);
+  const data = (await response.json().catch(() => null)) as {
+    error?: string;
+  } | null;
+  if (!response.ok)
+    throw new ApiError(
+      response.status,
+      data?.error ?? `Latch answered ${response.status}`,
+    );
   return data as T;
 }
 
 export type {
-  AlertRecord, Attempt, Created, Delivery, Destination, EventDetail, EventLine, EventList, Home, Incident, Message, Practice, Problem, SampleSent, Setup, Subject,
+  AlertRecord,
+  Attempt,
+  Created,
+  Delivery,
+  Destination,
+  EventDetail,
+  EventLine,
+  EventList,
+  Home,
+  Incident,
+  Message,
+  Practice,
+  Problem,
+  SampleSent,
+  Setup,
+  Subject,
 } from "../../src/api-types";

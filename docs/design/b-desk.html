@@ -1,77 +1,480 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Latch B: Triage desk</title><link rel="stylesheet" href="base.css"><style>
-:root{--paper:#f5f4ee;--white:#fdfcf8;--ink:#161d19;--forest:#132e23;--sage:#dde4d8;--muted:#56655a;--rule:#d2d6c9;--red:#a12d23;--amber:#8a5200}
-body{background:var(--paper);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-.mono,pre{font-family:ui-monospace,"SF Mono",Menlo,monospace}
-.shell{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:100vh}
-aside{background:var(--forest);color:#eef1e8;position:sticky;top:0;height:100vh;overflow:auto}
-.brand{display:flex;justify-content:space-between;padding:16px 18px;font-weight:700;font-size:16px}
-nav{display:flex;gap:2px;padding:0 10px 10px}
-nav a{padding:6px 10px;border-radius:3px;text-decoration:none;color:#b9c8bd} nav a[aria-current]{background:#2a4a3b;color:#fff}
-.q h3{font-size:12px;font-weight:600;color:#9db3a5;padding:12px 18px 6px}
-.q a{display:grid;grid-template-columns:4px 1fr auto;gap:12px;padding:12px 18px 12px 0;text-decoration:none;border-top:1px solid #2a4a3b}
-.q a[aria-selected="true"]{background:var(--paper);color:var(--ink)}
-.q i{background:#d9695d} .q .dead i{background:#d99b3d} .q .ok i{background:#5f9c7c}
-.q b{display:block;font-size:14px} .q small{opacity:.75;font-size:12px}
-.q .n{font-size:22px;font-weight:600;line-height:1}
-.n small{display:block;text-align:right;font-weight:400}
-main{min-width:0;padding-bottom:20px}
-.head{padding:22px 28px 16px;border-bottom:1px solid var(--rule);background:var(--white)}
-.head h1{font-size:22px;letter-spacing:-.01em} .head p{color:var(--muted);margin-top:4px}
-.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.facts{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--rule);background:var(--white)}
-.facts div{padding:12px 28px;border-right:1px solid var(--rule)} .facts dt{font-size:12px;color:var(--muted)} .facts dd{margin:2px 0 0;font-size:19px;font-weight:600}
-.pad{padding:18px 28px}
-table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--white);border:1px solid var(--rule)}
-th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--rule)}
-td{padding:7px 12px;border-bottom:1px solid #e6e8df;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-tr:hover td{background:var(--sage)}
-td a{text-decoration:none}
-.tag{font-size:12px;font-weight:600} .tag.waiting,.tag.failed{color:var(--red)} .tag.dead{color:var(--amber)} .tag.delivered{color:var(--muted);font-weight:400}
-.find{display:flex;gap:8px;padding:0 18px 12px}
-.find input{flex:1;min-width:0;background:#0d2219;border:1px solid #38584a;border-radius:3px;padding:8px 10px;color:#fff} .find input::placeholder{color:#8fa497}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
-.box{background:var(--white);border:1px solid var(--rule)} .box h2{font-size:13px;padding:10px 14px;border-bottom:1px solid var(--rule)}
-.box pre{padding:12px 14px;max-height:520px;overflow:auto}
-.att{padding:10px 14px;border-bottom:1px solid #e6e8df}
-.empty{padding:80px 28px;max-width:520px} .empty h1{font-size:26px;margin-bottom:8px}
-.back{display:none}
-@media(max-width:860px){
- .shell{display:block} aside{position:static;height:auto} main{display:none} .shell.open aside{display:none} .shell.open main{display:block}
- .q a[aria-selected="true"]{background:transparent;color:inherit}
- .back{display:block;padding:12px 16px;background:var(--forest);color:#eef1e8;text-decoration:none}
- .head,.pad{padding:16px} .facts{grid-template-columns:1fr 1fr} .facts div{padding:10px 16px} .cols{grid-template-columns:1fr}
- .hide{display:none}
- table,tbody{display:block} thead,colgroup{display:none}
- tr{display:grid;column-gap:10px;padding:8px 12px;border-bottom:1px solid #e6e8df} td{padding:0;border:0}
- .ev tr{grid-template-columns:44px minmax(0,1fr) auto} .ev td:nth-child(1){grid-row:1/3;grid-column:1} .ev td:nth-child(2){grid-column:2;grid-row:1;font-weight:600}
- .ev td:nth-child(4){grid-column:2/4;grid-row:2;color:var(--muted)} .ev td:nth-child(5){grid-column:3;grid-row:1}
- .cu tr{grid-template-columns:auto auto minmax(0,1fr)} .cu td:nth-child(1){grid-column:1/4;white-space:normal;overflow-wrap:anywhere;font-weight:600} .cu td:nth-child(3),.cu td:nth-child(4),.cu td:nth-child(5){color:var(--muted)}
- .cu td:nth-child(4)::after{content:" events"}
-}
-</style></head><body>
-<div class="shell"><aside>
- <div class="brand"><span>Latch</span><span style="font-weight:400;color:#9db3a5;font-size:13px">11:20</span></div>
- <nav><a href="#home" data-nav="home">Queue</a><a href="#events" data-nav="events">All events</a><a href="#empty" data-nav="empty">Quiet day</a></nav>
- <form class="find" onsubmit="location.hash='find';return false"><input aria-label="Customer email or ID" placeholder="Customer email or ID"></form>
- <div class="q" id="q"></div>
-</aside><main id="m"></main></div>
-<script src="data.js"></script><script src="common.js"></script><script>
-const L=LATCH,c=L.clock,name=(id)=>L.apps.find(a=>a.id===id).name;
-function queue(sel){$("#q").innerHTML=`<h3>Needs you (${L.problems.length})</h3>`+L.problems.map(p=>`<a href="#incident/${p.id}" class="${p.kind}" aria-selected="${p.id===sel}"><i></i><span><b>${p.title}</b><small>since ${c(p.app.since??p.rows[0].e.t)} · ${p.affected.stripe+p.affected.shopify} customer records</small></span><span class="n">${p.rows.length}<small>${p.kind==="down"?"held":"stopped"}</small></span></a>`).join("")+`<h3>Receiving normally</h3><a href="#events" class="ok"><i></i><span><b>Shop app</b><small>apart from the 3 above</small></span><span></span></a>`}
-const status=(e)=>{const s=Object.values(e.deliveries);return s.includes("dead")?["dead","Stopped"]:s.includes("waiting")?["waiting",`Held for ${s.filter(x=>x==="waiting").length}`]:["delivered","Delivered"]};
-const table=(list)=>`<table class="ev"><colgroup><col style="width:76px"><col><col class="hide" style="width:90px"><col><col style="width:100px"></colgroup><thead><tr><th>Time</th><th>Event</th><th class="hide">Source</th><th>Who</th><th>Status</th></tr></thead><tbody>${list.map(e=>{const s=status(e);return `<tr><td class="mono">${c(e.t)}</td><td><a href="#event">${e.type}</a></td><td class="hide">${e.source}</td><td>${L.who(e)}</td><td class="tag ${s[0]}">${s[1]}</td></tr>`}).join("")}</tbody></table>`;
-function incident(p){const a=p.affected,down=p.kind==="down";return `<a class="back" href="#home">← Queue</a><div class="head"><h1>${p.title}</h1><p>${down?`${p.app.last}${p.app.detail?` — <span class="mono">${esc(p.app.detail)}</span>`:""}. Held deliveries send by themselves when it answers.`:"Every retry failed while other events got through. These wait for you."}</p><div class="bar">${down?`<button class="primary">Edit address</button><button class="quiet">Pause app</button>`:`<button class="primary" data-replay>Replay ${p.rows.length}</button>`}</div></div>
-<dl class="facts"><div><dt>Deliveries ${p.verb}</dt><dd>${p.rows.length}</dd></div><div><dt>Customer records</dt><dd>${a.stripe+a.shopify}</dd></div><div><dt>Events with no customer</dt><dd>${a.unidentified}</dd></div><div><dt>${down?"Oldest kept until":"Alert sent"}</dt><dd>${down?c(p.app.since)+" tmrw":"Slack"}</dd></div></dl>
-<div class="pad"><table class="cu"><colgroup><col><col class="hide" style="width:150px"><col style="width:90px"><col style="width:76px"><col style="width:70px"></colgroup><thead><tr><th>Customer</th><th class="hide">ID</th><th>Source</th><th>Events</th><th>First</th></tr></thead><tbody>${a.records.map(r=>`<tr><td><a href="#event">${r.email}</a></td><td class="mono hide">${r.id??"guest"}</td><td>${r.source}</td><td>${r.count}</td><td class="mono">${c(r.first)}</td></tr>`).join("")}</tbody></table><p style="color:var(--muted);margin-top:8px">Counted per source. One person may appear twice.</p></div>`}
-function render(v,id){const m=$("#m"),shell=$(".shell");
- const phoneOpen=!["home"].includes(v)&&location.hash!=="";
- shell.classList.toggle("open",phoneOpen);
- queue(v==="incident"?id:v==="home"?"ful":null);
- if(v==="home"||v==="incident") m.innerHTML=incident(L.problems.find(p=>p.id===id)??L.problems[0]);
- else if(v==="events"||v==="find"){const list=v==="find"?L.events.filter(e=>e.subject?.email==="priya.nair@example.com"&&e.source==="Stripe"):L.events.slice().reverse().slice(0,200);m.innerHTML=`<a class="back" href="#home">← Queue</a><div class="head"><h1>${v==="find"?"priya.nair@example.com":"All events"}</h1><p>${v==="find"?`${list.length} events from Stripe`:`${L.events.length} since 08:00, latest ${list.length} shown`}</p><div class="bar"><select class="quiet" aria-label="Status"><option>Any status</option><option>Held</option><option>Stopped</option><option>Delivered</option></select><select class="quiet" aria-label="App"><option>Any app</option>${L.apps.map(a=>`<option>${a.name}</option>`).join("")}</select></div></div><div class="pad">${table(list)}<div class="bar"><button class="quiet">Older events</button></div></div>`}
- else if(v==="event") m.innerHTML=`<a class="back" href="#home">← Queue</a><div class="head"><h1>${L.paid.subject.email} paid, but Fulfilment never got it</h1><p class="mono">${L.paid.type} · Stripe · ${L.paid.id} · ${L.size(L.paid.size)}</p></div><div class="pad cols"><section class="box"><h2>Where it went</h2>${["ful","rcp","shop"].map(app=>`<div class="att"><b>${name(app)}</b> <span class="tag ${L.paid.deliveries[app]}">${L.paid.deliveries[app]==="waiting"?"Held":"Delivered"}</span>${L.attempts.filter(a=>a.app===app).map(a=>`<p class="mono" style="font-size:12px;margin-top:6px">${c(a.t)} attempt ${a.n}${a.probe?" (check)":""} · ${a.result} · ${a.ms} ms</p><pre style="padding:4px 0;color:var(--muted)">${esc(a.body)}</pre>`).join("")}</div>`).join("")}</section><section class="box"><h2>What arrived</h2><pre>${esc(JSON.stringify(L.payload,null,2))}</pre></section></div>`;
- else {$("#q").innerHTML=`<h3>Needs you (0)</h3>`+L.apps.map(a=>`<a class="ok" href="#empty"><i></i><span><b>${a.name}</b><small>receiving</small></span><span></span></a>`).join("");shell.classList.add("open");m.innerHTML=`<a class="back" href="#home">← Queue</a><div class="empty"><h1>Nothing needs you</h1><p>All three apps are receiving.</p>${L.sources.map(s=>`<p>Last from ${s.name}: <span class="mono">${c(s.last)}</span></p>`).join("")}<h2 style="margin:40px 0 6px;font-size:16px">On the first day</h2><p>No events yet. Send a sample to see one arrive and be delivered.</p><div class="bar"><button class="primary">Send a sample event</button></div></div>`}
-}
-start(render);
-</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Latch B: Triage desk</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      :root {
+        --paper: #f5f4ee;
+        --white: #fdfcf8;
+        --ink: #161d19;
+        --forest: #132e23;
+        --sage: #dde4d8;
+        --muted: #56655a;
+        --rule: #d2d6c9;
+        --red: #a12d23;
+        --amber: #8a5200;
+      }
+      body {
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      .mono,
+      pre {
+        font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+      aside {
+        background: var(--forest);
+        color: #eef1e8;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow: auto;
+      }
+      .brand {
+        display: flex;
+        justify-content: space-between;
+        padding: 16px 18px;
+        font-weight: 700;
+        font-size: 16px;
+      }
+      nav {
+        display: flex;
+        gap: 2px;
+        padding: 0 10px 10px;
+      }
+      nav a {
+        padding: 6px 10px;
+        border-radius: 3px;
+        text-decoration: none;
+        color: #b9c8bd;
+      }
+      nav a[aria-current] {
+        background: #2a4a3b;
+        color: #fff;
+      }
+      .q h3 {
+        font-size: 12px;
+        font-weight: 600;
+        color: #9db3a5;
+        padding: 12px 18px 6px;
+      }
+      .q a {
+        display: grid;
+        grid-template-columns: 4px 1fr auto;
+        gap: 12px;
+        padding: 12px 18px 12px 0;
+        text-decoration: none;
+        border-top: 1px solid #2a4a3b;
+      }
+      .q a[aria-selected="true"] {
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .q i {
+        background: #d9695d;
+      }
+      .q .dead i {
+        background: #d99b3d;
+      }
+      .q .ok i {
+        background: #5f9c7c;
+      }
+      .q b {
+        display: block;
+        font-size: 14px;
+      }
+      .q small {
+        opacity: 0.75;
+        font-size: 12px;
+      }
+      .q .n {
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1;
+      }
+      .n small {
+        display: block;
+        text-align: right;
+        font-weight: 400;
+      }
+      main {
+        min-width: 0;
+        padding-bottom: 20px;
+      }
+      .head {
+        padding: 22px 28px 16px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--white);
+      }
+      .head h1 {
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+      .head p {
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .bar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border-bottom: 1px solid var(--rule);
+        background: var(--white);
+      }
+      .facts div {
+        padding: 12px 28px;
+        border-right: 1px solid var(--rule);
+      }
+      .facts dt {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .facts dd {
+        margin: 2px 0 0;
+        font-size: 19px;
+        font-weight: 600;
+      }
+      .pad {
+        padding: 18px 28px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        background: var(--white);
+        border: 1px solid var(--rule);
+      }
+      th {
+        text-align: left;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--rule);
+      }
+      td {
+        padding: 7px 12px;
+        border-bottom: 1px solid #e6e8df;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      tr:hover td {
+        background: var(--sage);
+      }
+      td a {
+        text-decoration: none;
+      }
+      .tag {
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .tag.waiting,
+      .tag.failed {
+        color: var(--red);
+      }
+      .tag.dead {
+        color: var(--amber);
+      }
+      .tag.delivered {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .find {
+        display: flex;
+        gap: 8px;
+        padding: 0 18px 12px;
+      }
+      .find input {
+        flex: 1;
+        min-width: 0;
+        background: #0d2219;
+        border: 1px solid #38584a;
+        border-radius: 3px;
+        padding: 8px 10px;
+        color: #fff;
+      }
+      .find input::placeholder {
+        color: #8fa497;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        gap: 18px;
+      }
+      .box {
+        background: var(--white);
+        border: 1px solid var(--rule);
+      }
+      .box h2 {
+        font-size: 13px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .box pre {
+        padding: 12px 14px;
+        max-height: 520px;
+        overflow: auto;
+      }
+      .att {
+        padding: 10px 14px;
+        border-bottom: 1px solid #e6e8df;
+      }
+      .empty {
+        padding: 80px 28px;
+        max-width: 520px;
+      }
+      .empty h1 {
+        font-size: 26px;
+        margin-bottom: 8px;
+      }
+      .back {
+        display: none;
+      }
+      @media (max-width: 860px) {
+        .shell {
+          display: block;
+        }
+        aside {
+          position: static;
+          height: auto;
+        }
+        main {
+          display: none;
+        }
+        .shell.open aside {
+          display: none;
+        }
+        .shell.open main {
+          display: block;
+        }
+        .q a[aria-selected="true"] {
+          background: transparent;
+          color: inherit;
+        }
+        .back {
+          display: block;
+          padding: 12px 16px;
+          background: var(--forest);
+          color: #eef1e8;
+          text-decoration: none;
+        }
+        .head,
+        .pad {
+          padding: 16px;
+        }
+        .facts {
+          grid-template-columns: 1fr 1fr;
+        }
+        .facts div {
+          padding: 10px 16px;
+        }
+        .cols {
+          grid-template-columns: 1fr;
+        }
+        .hide {
+          display: none;
+        }
+        table,
+        tbody {
+          display: block;
+        }
+        thead,
+        colgroup {
+          display: none;
+        }
+        tr {
+          display: grid;
+          column-gap: 10px;
+          padding: 8px 12px;
+          border-bottom: 1px solid #e6e8df;
+        }
+        td {
+          padding: 0;
+          border: 0;
+        }
+        .ev tr {
+          grid-template-columns: 44px minmax(0, 1fr) auto;
+        }
+        .ev td:nth-child(1) {
+          grid-row: 1/3;
+          grid-column: 1;
+        }
+        .ev td:nth-child(2) {
+          grid-column: 2;
+          grid-row: 1;
+          font-weight: 600;
+        }
+        .ev td:nth-child(4) {
+          grid-column: 2/4;
+          grid-row: 2;
+          color: var(--muted);
+        }
+        .ev td:nth-child(5) {
+          grid-column: 3;
+          grid-row: 1;
+        }
+        .cu tr {
+          grid-template-columns: auto auto minmax(0, 1fr);
+        }
+        .cu td:nth-child(1) {
+          grid-column: 1/4;
+          white-space: normal;
+          overflow-wrap: anywhere;
+          font-weight: 600;
+        }
+        .cu td:nth-child(3),
+        .cu td:nth-child(4),
+        .cu td:nth-child(5) {
+          color: var(--muted);
+        }
+        .cu td:nth-child(4)::after {
+          content: " events";
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside>
+        <div class="brand">
+          <span>Latch</span
+          ><span style="font-weight: 400; color: #9db3a5; font-size: 13px"
+            >11:20</span
+          >
+        </div>
+        <nav>
+          <a href="#home" data-nav="home">Queue</a
+          ><a href="#events" data-nav="events">All events</a
+          ><a href="#empty" data-nav="empty">Quiet day</a>
+        </nav>
+        <form
+          class="find"
+          onsubmit="
+            location.hash = 'find';
+            return false;
+          "
+        >
+          <input
+            aria-label="Customer email or ID"
+            placeholder="Customer email or ID"
+          />
+        </form>
+        <div class="q" id="q"></div>
+      </aside>
+      <main id="m"></main>
+    </div>
+    <script src="data.js"></script>
+    <script src="common.js"></script>
+    <script>
+      const L = LATCH,
+        c = L.clock,
+        name = (id) => L.apps.find((a) => a.id === id).name;
+      function queue(sel) {
+        $("#q").innerHTML =
+          `<h3>Needs you (${L.problems.length})</h3>` +
+          L.problems
+            .map(
+              (p) =>
+                `<a href="#incident/${p.id}" class="${p.kind}" aria-selected="${p.id === sel}"><i></i><span><b>${p.title}</b><small>since ${c(p.app.since ?? p.rows[0].e.t)} · ${p.affected.stripe + p.affected.shopify} customer records</small></span><span class="n">${p.rows.length}<small>${p.kind === "down" ? "held" : "stopped"}</small></span></a>`,
+            )
+            .join("") +
+          `<h3>Receiving normally</h3><a href="#events" class="ok"><i></i><span><b>Shop app</b><small>apart from the 3 above</small></span><span></span></a>`;
+      }
+      const status = (e) => {
+        const s = Object.values(e.deliveries);
+        return s.includes("dead")
+          ? ["dead", "Stopped"]
+          : s.includes("waiting")
+            ? ["waiting", `Held for ${s.filter((x) => x === "waiting").length}`]
+            : ["delivered", "Delivered"];
+      };
+      const table = (list) =>
+        `<table class="ev"><colgroup><col style="width:76px"><col><col class="hide" style="width:90px"><col><col style="width:100px"></colgroup><thead><tr><th>Time</th><th>Event</th><th class="hide">Source</th><th>Who</th><th>Status</th></tr></thead><tbody>${list
+          .map((e) => {
+            const s = status(e);
+            return `<tr><td class="mono">${c(e.t)}</td><td><a href="#event">${e.type}</a></td><td class="hide">${e.source}</td><td>${L.who(e)}</td><td class="tag ${s[0]}">${s[1]}</td></tr>`;
+          })
+          .join("")}</tbody></table>`;
+      function incident(p) {
+        const a = p.affected,
+          down = p.kind === "down";
+        return `<a class="back" href="#home">← Queue</a><div class="head"><h1>${p.title}</h1><p>${down ? `${p.app.last}${p.app.detail ? ` — <span class="mono">${esc(p.app.detail)}</span>` : ""}. Held deliveries send by themselves when it answers.` : "Every retry failed while other events got through. These wait for you."}</p><div class="bar">${down ? `<button class="primary">Edit address</button><button class="quiet">Pause app</button>` : `<button class="primary" data-replay>Replay ${p.rows.length}</button>`}</div></div>
+<dl class="facts"><div><dt>Deliveries ${p.verb}</dt><dd>${p.rows.length}</dd></div><div><dt>Customer records</dt><dd>${a.stripe + a.shopify}</dd></div><div><dt>Events with no customer</dt><dd>${a.unidentified}</dd></div><div><dt>${down ? "Oldest kept until" : "Alert sent"}</dt><dd>${down ? c(p.app.since) + " tmrw" : "Slack"}</dd></div></dl>
+<div class="pad"><table class="cu"><colgroup><col><col class="hide" style="width:150px"><col style="width:90px"><col style="width:76px"><col style="width:70px"></colgroup><thead><tr><th>Customer</th><th class="hide">ID</th><th>Source</th><th>Events</th><th>First</th></tr></thead><tbody>${a.records.map((r) => `<tr><td><a href="#event">${r.email}</a></td><td class="mono hide">${r.id ?? "guest"}</td><td>${r.source}</td><td>${r.count}</td><td class="mono">${c(r.first)}</td></tr>`).join("")}</tbody></table><p style="color:var(--muted);margin-top:8px">Counted per source. One person may appear twice.</p></div>`;
+      }
+      function render(v, id) {
+        const m = $("#m"),
+          shell = $(".shell");
+        const phoneOpen = !["home"].includes(v) && location.hash !== "";
+        shell.classList.toggle("open", phoneOpen);
+        queue(v === "incident" ? id : v === "home" ? "ful" : null);
+        if (v === "home" || v === "incident")
+          m.innerHTML = incident(
+            L.problems.find((p) => p.id === id) ?? L.problems[0],
+          );
+        else if (v === "events" || v === "find") {
+          const list =
+            v === "find"
+              ? L.events.filter(
+                  (e) =>
+                    e.subject?.email === "priya.nair@example.com" &&
+                    e.source === "Stripe",
+                )
+              : L.events.slice().reverse().slice(0, 200);
+          m.innerHTML = `<a class="back" href="#home">← Queue</a><div class="head"><h1>${v === "find" ? "priya.nair@example.com" : "All events"}</h1><p>${v === "find" ? `${list.length} events from Stripe` : `${L.events.length} since 08:00, latest ${list.length} shown`}</p><div class="bar"><select class="quiet" aria-label="Status"><option>Any status</option><option>Held</option><option>Stopped</option><option>Delivered</option></select><select class="quiet" aria-label="App"><option>Any app</option>${L.apps.map((a) => `<option>${a.name}</option>`).join("")}</select></div></div><div class="pad">${table(list)}<div class="bar"><button class="quiet">Older events</button></div></div>`;
+        } else if (v === "event")
+          m.innerHTML = `<a class="back" href="#home">← Queue</a><div class="head"><h1>${L.paid.subject.email} paid, but Fulfilment never got it</h1><p class="mono">${L.paid.type} · Stripe · ${L.paid.id} · ${L.size(L.paid.size)}</p></div><div class="pad cols"><section class="box"><h2>Where it went</h2>${[
+            "ful",
+            "rcp",
+            "shop",
+          ]
+            .map(
+              (app) =>
+                `<div class="att"><b>${name(app)}</b> <span class="tag ${L.paid.deliveries[app]}">${L.paid.deliveries[app] === "waiting" ? "Held" : "Delivered"}</span>${L.attempts
+                  .filter((a) => a.app === app)
+                  .map(
+                    (a) =>
+                      `<p class="mono" style="font-size:12px;margin-top:6px">${c(a.t)} attempt ${a.n}${a.probe ? " (check)" : ""} · ${a.result} · ${a.ms} ms</p><pre style="padding:4px 0;color:var(--muted)">${esc(a.body)}</pre>`,
+                  )
+                  .join("")}</div>`,
+            )
+            .join(
+              "",
+            )}</section><section class="box"><h2>What arrived</h2><pre>${esc(JSON.stringify(L.payload, null, 2))}</pre></section></div>`;
+        else {
+          $("#q").innerHTML =
+            `<h3>Needs you (0)</h3>` +
+            L.apps
+              .map(
+                (a) =>
+                  `<a class="ok" href="#empty"><i></i><span><b>${a.name}</b><small>receiving</small></span><span></span></a>`,
+              )
+              .join("");
+          shell.classList.add("open");
+          m.innerHTML = `<a class="back" href="#home">← Queue</a><div class="empty"><h1>Nothing needs you</h1><p>All three apps are receiving.</p>${L.sources.map((s) => `<p>Last from ${s.name}: <span class="mono">${c(s.last)}</span></p>`).join("")}<h2 style="margin:40px 0 6px;font-size:16px">On the first day</h2><p>No events yet. Send a sample to see one arrive and be delivered.</p><div class="bar"><button class="primary">Send a sample event</button></div></div>`;
+        }
+      }
+      start(render);
+    </script>
+  </body>
+</html>

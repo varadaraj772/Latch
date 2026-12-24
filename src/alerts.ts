@@ -25,8 +25,10 @@ interface Row {
 function reason(error: string | null) {
   if (!error) return null;
   const status = error.match(/^http_(\d+)$/)?.[1];
-  if (status) return `the alert channel answered with an error (code ${status})`;
-  if (error === "TimeoutError") return "the alert channel did not answer in time";
+  if (status)
+    return `the alert channel answered with an error (code ${status})`;
+  if (error === "TimeoutError")
+    return "the alert channel did not answer in time";
   return "the alert channel could not be reached, or its address is not valid";
 }
 
@@ -39,14 +41,26 @@ function message(
   error: string | null,
   over: boolean,
 ): Message {
-  const known = { text, tries, max_tries: TRIES, sent_at: sentAt, reason: reason(error), next_try_at: null };
+  const known = {
+    text,
+    tries,
+    max_tries: TRIES,
+    sent_at: sentAt,
+    reason: reason(error),
+    next_try_at: null,
+  };
   if (state !== "pending") return { ...known, state };
   // An alert nobody has had yet is dropped once its problem is over.
-  return over ? { ...known, state: "skipped" } : { ...known, state: "waiting", next_try_at: tries ? next : null };
+  return over
+    ? { ...known, state: "skipped" }
+    : { ...known, state: "waiting", next_try_at: tries ? next : null };
 }
 
 /** Open problems first, then the most recent finished ones. */
-export async function alerts(db: D1Database, limit = 10): Promise<AlertRecord[]> {
+export async function alerts(
+  db: D1Database,
+  limit = 10,
+): Promise<AlertRecord[]> {
   const { results } = await db
     .prepare(
       `SELECT i.*, x.name AS app FROM incidents i JOIN destinations x ON x.id = i.destination_id
@@ -59,10 +73,26 @@ export async function alerts(db: D1Database, limit = 10): Promise<AlertRecord[]>
     app: r.app,
     opened_at: r.opened_at,
     resolved_at: r.resolved_at,
-    alert: message(r.alert_state, r.alert_text, r.alert_attempts, r.alert_next_at, r.alerted_at, r.alert_error, r.resolved_at !== null),
+    alert: message(
+      r.alert_state,
+      r.alert_text,
+      r.alert_attempts,
+      r.alert_next_at,
+      r.alerted_at,
+      r.alert_error,
+      r.resolved_at !== null,
+    ),
     all_clear:
       r.resolve_state === "none"
         ? null
-        : message(r.resolve_state, r.resolve_text, r.resolve_attempts, r.resolve_next_at, r.resolve_sent_at, r.resolve_error, false),
+        : message(
+            r.resolve_state,
+            r.resolve_text,
+            r.resolve_attempts,
+            r.resolve_next_at,
+            r.resolve_sent_at,
+            r.resolve_error,
+            false,
+          ),
   }));
 }

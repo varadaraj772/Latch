@@ -12,18 +12,32 @@ const BUILT_IN = ["stripe", "shopify", "github"];
 export const setup = new Hono<{ Bindings: Env }>();
 
 const random = (bytes: number) =>
-  [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  [...crypto.getRandomValues(new Uint8Array(bytes))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 
-const name = z.string().trim().min(1, "Give it a name").max(40, "Keep the name under 40 characters")
+const name = z
+  .string()
+  .trim()
+  .min(1, "Give it a name")
+  .max(40, "Keep the name under 40 characters")
   // The list of names is joined with commas.
   .regex(/^[^,]+$/, "Leave commas out of the name");
-const header = z.string().trim().regex(/^[A-Za-z0-9-]{1,64}$/, "A header name has only letters, numbers and dashes");
+const header = z
+  .string()
+  .trim()
+  .regex(
+    /^[A-Za-z0-9-]{1,64}$/,
+    "A header name has only letters, numbers and dashes",
+  );
 const optionalHeader = z.union([header, z.literal("")]).optional();
 
 const newApp = z.object({
   name,
   url: z.string().trim().max(2000, "That address is too long"),
-  sourceIds: z.array(z.string()).min(1, "Choose at least one source for it to get events from"),
+  sourceIds: z
+    .array(z.string())
+    .min(1, "Choose at least one source for it to get events from"),
 });
 
 const newSource = z.object({
@@ -32,22 +46,45 @@ const newSource = z.object({
   encoding: z.enum(["hex", "base64"]),
   eventIdHeader: optionalHeader,
   typeHeader: optionalHeader,
-  secret: z.union([z.string().trim().min(8, "A secret needs at least 8 characters").max(200), z.literal("")]).optional(),
-  appIds: z.array(z.string()).min(1, "Choose at least one app to send its events to"),
+  secret: z
+    .union([
+      z.string().trim().min(8, "A secret needs at least 8 characters").max(200),
+      z.literal(""),
+    ])
+    .optional(),
+  appIds: z
+    .array(z.string())
+    .min(1, "Choose at least one app to send its events to"),
 });
 
-const firstProblem = (error: z.ZodError) => error.issues[0]?.message ?? "Check what you entered";
+const firstProblem = (error: z.ZodError) =>
+  error.issues[0]?.message ?? "Check what you entered";
 
-async function allExist(db: D1Database, table: "sources" | "destinations", ids: string[]) {
-  const found = await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`)
+async function allExist(
+  db: D1Database,
+  table: "sources" | "destinations",
+  ids: string[],
+) {
+  const found = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`,
+    )
     .bind(JSON.stringify(ids))
     .first<{ n: number }>();
   return found!.n === new Set(ids).size;
 }
 
-async function why(db: D1Database, table: "sources" | "destinations", kind: string) {
-  const found = await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
-  return found!.n >= LIMIT ? `Latch takes up to ${LIMIT} ${kind}s on this plan` : `There is already ${kind === "app" ? "an app" : "a source"} with that name`;
+async function why(
+  db: D1Database,
+  table: "sources" | "destinations",
+  kind: string,
+) {
+  const found = await db
+    .prepare(`SELECT COUNT(*) AS n FROM ${table}`)
+    .first<{ n: number }>();
+  return found!.n >= LIMIT
+    ? `Latch takes up to ${LIMIT} ${kind}s on this plan`
+    : `There is already ${kind === "app" ? "an app" : "a source"} with that name`;
 }
 
 setup.get("/", async (c) => {
@@ -72,9 +109,14 @@ setup.get("/", async (c) => {
       // Anything after "?" may be a token, so it is not shown again.
       url: app.url ? app.url.split("?")[0]! : null,
     })),
-    sources: (sources!.results as unknown as (Setup["sources"][number] & { ingest_token: string })[]).map(
-      ({ ingest_token, ...source }) => ({ ...source, ingest_url: `${origin}/in/${ingest_token}` }),
-    ),
+    sources: (
+      sources!.results as unknown as (Setup["sources"][number] & {
+        ingest_token: string;
+      })[]
+    ).map(({ ingest_token, ...source }) => ({
+      ...source,
+      ingest_url: `${origin}/in/${ingest_token}`,
+    })),
   } satisfies Setup);
 });
 
@@ -86,59 +128,81 @@ setup.post("/apps", async (c) => {
   const unsafe = unsafeUrl(url, own);
   if (unsafe) return c.json({ error: unsafe }, 400);
   const db = c.env.DB;
-  if (!(await allExist(db, "sources", sourceIds))) return c.json({ error: "One of those sources no longer exists" }, 400);
+  if (!(await allExist(db, "sources", sourceIds)))
+    return c.json({ error: "One of those sources no longer exists" }, 400);
 
   const id = `dst-${crypto.randomUUID()}`;
   const secret = random(32);
   const [added] = await db.batch([
-    db.prepare(
-      `INSERT INTO destinations (id, name, url, kind, signing_secret, created_at)
+    db
+      .prepare(
+        `INSERT INTO destinations (id, name, url, kind, signing_secret, created_at)
        SELECT ?1, ?2, ?3, 'http', ?4, ?5
        WHERE (SELECT COUNT(*) FROM destinations) < ?6
          AND NOT EXISTS (SELECT 1 FROM destinations WHERE lower(name) = lower(?2))
        RETURNING id`,
-    ).bind(id, name, new URL(url).href, secret, Date.now(), LIMIT),
-    db.prepare(
-      `INSERT INTO routes (source_id, destination_id)
+      )
+      .bind(id, name, new URL(url).href, secret, Date.now(), LIMIT),
+    db
+      .prepare(
+        `INSERT INTO routes (source_id, destination_id)
        SELECT id, ?1 FROM sources WHERE id IN (SELECT value FROM json_each(?2))
          AND EXISTS (SELECT 1 FROM destinations WHERE id = ?1)`,
-    ).bind(id, JSON.stringify(sourceIds)),
+      )
+      .bind(id, JSON.stringify(sourceIds)),
   ]);
-  if (!added!.results.length) return c.json({ error: await why(db, "destinations", "app") }, 409);
+  if (!added!.results.length)
+    return c.json({ error: await why(db, "destinations", "app") }, 409);
   return c.json({ name, secret, ingest_url: null } satisfies Created, 201);
 });
 
 setup.post("/sources", async (c) => {
   const body = newSource.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: firstProblem(body.error) }, 400);
-  const { name, signatureHeader, encoding, eventIdHeader, typeHeader, appIds } = body.data;
-  if (BUILT_IN.includes(name.toLowerCase())) return c.json({ error: "That name belongs to a built-in source" }, 409);
+  const { name, signatureHeader, encoding, eventIdHeader, typeHeader, appIds } =
+    body.data;
+  if (BUILT_IN.includes(name.toLowerCase()))
+    return c.json({ error: "That name belongs to a built-in source" }, 409);
   const db = c.env.DB;
-  if (!(await allExist(db, "destinations", appIds))) return c.json({ error: "One of those apps no longer exists" }, 400);
+  if (!(await allExist(db, "destinations", appIds)))
+    return c.json({ error: "One of those apps no longer exists" }, 400);
 
   const id = `src-${crypto.randomUUID()}`;
   const token = random(24);
   // Hers if the service gives one out; otherwise made here and shown once.
   const made = body.data.secret ? null : random(32);
   const config = JSON.stringify({
-    signatureHeader, encoding,
+    signatureHeader,
+    encoding,
     ...(eventIdHeader && { eventIdHeader }),
     ...(typeHeader && { typeHeader }),
   });
   const [added] = await db.batch([
-    db.prepare(
-      `INSERT INTO sources (id, name, provider, ingest_token, secret, config_json)
+    db
+      .prepare(
+        `INSERT INTO sources (id, name, provider, ingest_token, secret, config_json)
        SELECT ?1, ?2, 'generic', ?3, ?4, ?5
        WHERE (SELECT COUNT(*) FROM sources) < ?6
          AND NOT EXISTS (SELECT 1 FROM sources WHERE lower(name) = lower(?2))
        RETURNING id`,
-    ).bind(id, name, token, made ?? body.data.secret, config, LIMIT),
-    db.prepare(
-      `INSERT INTO routes (source_id, destination_id)
+      )
+      .bind(id, name, token, made ?? body.data.secret, config, LIMIT),
+    db
+      .prepare(
+        `INSERT INTO routes (source_id, destination_id)
        SELECT ?1, id FROM destinations WHERE id IN (SELECT value FROM json_each(?2))
          AND EXISTS (SELECT 1 FROM sources WHERE id = ?1)`,
-    ).bind(id, JSON.stringify(appIds)),
+      )
+      .bind(id, JSON.stringify(appIds)),
   ]);
-  if (!added!.results.length) return c.json({ error: await why(db, "sources", "source") }, 409);
-  return c.json({ name, secret: made, ingest_url: `${new URL(c.req.url).origin}/in/${token}` } satisfies Created, 201);
+  if (!added!.results.length)
+    return c.json({ error: await why(db, "sources", "source") }, 409);
+  return c.json(
+    {
+      name,
+      secret: made,
+      ingest_url: `${new URL(c.req.url).origin}/in/${token}`,
+    } satisfies Created,
+    201,
+  );
 });

@@ -1,7 +1,15 @@
 /** Send made-up events, break the practice apps, and see what Latch does about it. */
 import { useState } from "react";
 import { ApiError, api, type Practice, type SampleSent } from "./api";
-import { BackHome, Failed, Link, Loading, count, time, useResource } from "./ui";
+import {
+  BackHome,
+  Failed,
+  Link,
+  Loading,
+  count,
+  time,
+  useResource,
+} from "./ui";
 import { Status, sourceName } from "./words";
 
 type App = Practice["apps"][number];
@@ -19,9 +27,19 @@ interface Run {
   only?: SampleSent;
 }
 
-const what: Record<string, string> = { stripe: "Stripe payment", shopify: "Shopify order", github: "GitHub push" };
+const what: Record<string, string> = {
+  stripe: "Stripe payment",
+  shopify: "Shopify order",
+  github: "GitHub push",
+};
 
-function Send({ samples, onSent }: { samples?: Practice["samples"]; onSent: () => void }) {
+function Send({
+  samples,
+  onSent,
+}: {
+  samples?: Practice["samples"];
+  onSent: () => void;
+}) {
   const [run, setRun] = useState<Run>();
   const busy = !!run && run.seconds === undefined;
 
@@ -33,15 +51,19 @@ function Send({ samples, onSent }: { samples?: Practice["samples"]; onSent: () =
     const worker = async () => {
       while (next < total) {
         // One event goes from a sender picked at random; many are shared out evenly.
-        const n = total === 1 ? Math.floor(Math.random() * PROVIDERS.length) : next;
+        const n =
+          total === 1 ? Math.floor(Math.random() * PROVIDERS.length) : next;
         next++;
         try {
-          const sent = await api<SampleSent>("/playground/events", { provider: PROVIDERS[n % PROVIDERS.length]! });
+          const sent = await api<SampleSent>("/playground/events", {
+            provider: PROVIDERS[n % PROVIDERS.length]!,
+          });
           state.accepted++;
           if (total === 1) state.only = sent;
         } catch (cause) {
           state.failed++;
-          state.problem = cause instanceof Error ? cause.message : "It was not sent.";
+          state.problem =
+            cause instanceof Error ? cause.message : "It was not sent.";
           if (cause instanceof ApiError && cause.status === 429) {
             state.limited = true;
             next = total;
@@ -62,29 +84,53 @@ function Send({ samples, onSent }: { samples?: Practice["samples"]; onSent: () =
       <h2 id="send">1. Send events</h2>
       <p>Made-up payments, orders and pushes, signed like real ones.</p>
       <div className="actions send">
-        <button className="button primary" disabled={busy || none} onClick={() => void send(1)}>Send 1 event</button>
-        <button className="button primary" disabled={busy || none} onClick={() => void send(100)}>Send 100 events</button>
+        <button
+          className="button primary"
+          disabled={busy || none}
+          onClick={() => void send(1)}
+        >
+          Send 1 event
+        </button>
+        <button
+          className="button primary"
+          disabled={busy || none}
+          onClick={() => void send(100)}
+        >
+          Send 100 events
+        </button>
       </div>
       <p className="result" role="status">
         {!run ? (
           none && (
             <Status icon="alert" tone="amber">
-              Today’s {samples.cap} sample events are used up. You can send more after {time(samples.resets_at)}. Real webhooks are not affected.
+              Today’s {samples.cap} sample events are used up. You can send more
+              after {time(samples.resets_at)}. Real webhooks are not affected.
             </Status>
           )
         ) : run.only ? (
           <>
-            <Status icon="working" tone="green">Latch saved a {what[run.only.provider]} about {run.only.about}.</Status>{" "}
+            <Status icon="working" tone="green">
+              Latch saved a {what[run.only.provider]} about {run.only.about}.
+            </Status>{" "}
             <Link to={`/events/${run.only.id}`}>See what happened to it</Link>
           </>
         ) : busy ? (
-          <Status icon="waiting" tone="grey">Sending: Latch has saved {run.accepted} of {run.total}</Status>
+          <Status icon="waiting" tone="grey">
+            Sending: Latch has saved {run.accepted} of {run.total}
+          </Status>
         ) : run.limited ? (
-          <Status icon="alert" tone="amber">Latch saved {run.accepted} of {run.total}. {run.problem}</Status>
+          <Status icon="alert" tone="amber">
+            Latch saved {run.accepted} of {run.total}. {run.problem}
+          </Status>
         ) : run.failed ? (
-          <Status icon="alert" tone="amber">Latch saved {run.accepted} of {run.total}. {count(run.failed, "was", "were")} not sent: {run.problem}</Status>
+          <Status icon="alert" tone="amber">
+            Latch saved {run.accepted} of {run.total}.{" "}
+            {count(run.failed, "was", "were")} not sent: {run.problem}
+          </Status>
         ) : (
-          <Status icon="working" tone="green">Latch saved all {run.accepted} in {run.seconds!.toFixed(1)} seconds.</Status>
+          <Status icon="working" tone="green">
+            Latch saved all {run.accepted} in {run.seconds!.toFixed(1)} seconds.
+          </Status>
         )}
       </p>
     </section>
@@ -102,11 +148,14 @@ function note(app: App) {
   if (app.paused) return "Latch is keeping its events until you resume.";
   if (app.mode === "fail") {
     const after = app.clock === "fast" ? "1 minute" : "15 minutes";
-    if (app.failing_since) return `It is failing. Home shows the problem after ${after}.`;
+    if (app.failing_since)
+      return `It is failing. Home shows the problem after ${after}.`;
     return `Send an event to see it fail. Home shows the problem after ${after}.`;
   }
-  if (app.mode === "slow" || app.mode === "hang") return "It takes 4 seconds to answer. The other apps do not wait for it.";
-  if (app.failing_since && app.waiting) return "It works again. Latch is sending what it kept.";
+  if (app.mode === "slow" || app.mode === "hang")
+    return "It takes 4 seconds to answer. The other apps do not wait for it.";
+  if (app.failing_since && app.waiting)
+    return "It works again. Latch is sending what it kept.";
   return "It answers straight away.";
 }
 
@@ -130,13 +179,21 @@ function AppCard({ app, onChange }: { app: App; onChange: () => void }) {
   return (
     <li className="panel">
       <h3>{app.name}</h3>
-      <p className="muted">{gets ? `Gets events from ${gets}` : "Gets no events"}</p>
+      <p className="muted">
+        {gets ? `Gets events from ${gets}` : "Gets no events"}
+      </p>
       <fieldset disabled={busy}>
         <legend>When an event reaches it, it</legend>
         <div className="segments">
           {MODES.map(({ mode, label }) => (
-            <button key={mode} className={`segment ${mode}`} aria-pressed={app.mode === mode}
-              onClick={() => void change(`/destinations/${app.id}/behaviour`, { mode })}>
+            <button
+              key={mode}
+              className={`segment ${mode}`}
+              aria-pressed={app.mode === mode}
+              onClick={() =>
+                void change(`/destinations/${app.id}/behaviour`, { mode })
+              }
+            >
               {label}
             </button>
           ))}
@@ -144,47 +201,86 @@ function AppCard({ app, onChange }: { app: App; onChange: () => void }) {
       </fieldset>
       {app.paused ? (
         <>
-          <Status icon="paused" tone="amber">Paused</Status>
-          <button className="button block" disabled={busy} onClick={() => void change(`/destinations/${app.id}/paused`, { paused: false })}>
+          <Status icon="paused" tone="amber">
+            Paused
+          </Status>
+          <button
+            className="button block"
+            disabled={busy}
+            onClick={() =>
+              void change(`/destinations/${app.id}/paused`, { paused: false })
+            }
+          >
             Resume sending
           </button>
         </>
       ) : null}
       <p>{note(app)}</p>
       <dl>
-        <div><dt>Received</dt><dd>{app.received}</dd></div>
-        <div className={app.waiting ? "amber" : ""}><dt>Waiting</dt><dd>{app.waiting}</dd></div>
-        <div className={app.not_sent ? "red" : ""}><dt>Not sent</dt><dd>{app.not_sent}</dd></div>
+        <div>
+          <dt>Received</dt>
+          <dd>{app.received}</dd>
+        </div>
+        <div className={app.waiting ? "amber" : ""}>
+          <dt>Waiting</dt>
+          <dd>{app.waiting}</dd>
+        </div>
+        <div className={app.not_sent ? "red" : ""}>
+          <dt>Not sent</dt>
+          <dd>{app.not_sent}</dd>
+        </div>
       </dl>
       <p className="muted">Events from the last hour.</p>
-      {error && <p className="red" role="alert">{error}</p>}
+      {error && (
+        <p className="red" role="alert">
+          {error}
+        </p>
+      )}
     </li>
   );
 }
 
 export function TryScreen({ onDenied }: { onDenied: () => void }) {
-  const { data, error, reload } = useResource<Practice>("/playground", 3_000, onDenied);
+  const { data, error, reload } = useResource<Practice>(
+    "/playground",
+    3_000,
+    onDenied,
+  );
   return (
     <>
       <BackHome />
       <div className="headline">
         <h1 tabIndex={-1}>Try it</h1>
-        <p>Send made-up events to practice apps, break them, and see what Latch does. No server of your own needed.</p>
+        <p>
+          Send made-up events to practice apps, break them, and see what Latch
+          does. No server of your own needed.
+        </p>
       </div>
       <Send samples={data?.samples} onSent={reload} />
       <h2 className="step">2. Make an app fail, then bring it back</h2>
       {error && <Failed error={error} retry={reload} stale={!!data} />}
       {!data && !error && <Loading label="Loading the practice apps" />}
-      {data && <ul className="practice-apps">{data.apps.map((app) => <AppCard key={app.id} app={app} onChange={reload} />)}</ul>}
+      {data && (
+        <ul className="practice-apps">
+          {data.apps.map((app) => (
+            <AppCard key={app.id} app={app} onChange={reload} />
+          ))}
+        </ul>
+      )}
       <section className="panel" aria-labelledby="look">
         <h2 id="look">3. See what Latch tells you</h2>
         <p>Home names the failing app, who is affected and what to do.</p>
         <p className="muted">
-          A practice app you break here runs on a short clock: Latch reports the problem after 1 minute (15 for a real app)
-          and stops trying after 5 minutes (24 hours). Once it works again, Latch tries at once. For a real app it notices
-          within 5 minutes.
+          A practice app you break here runs on a short clock: Latch reports the
+          problem after 1 minute (15 for a real app) and stops trying after 5
+          minutes (24 hours). Once it works again, Latch tries at once. For a
+          real app it notices within 5 minutes.
         </p>
-        <p><Link className="button home" to="/">Go to home</Link></p>
+        <p>
+          <Link className="button home" to="/">
+            Go to home
+          </Link>
+        </p>
       </section>
     </>
   );

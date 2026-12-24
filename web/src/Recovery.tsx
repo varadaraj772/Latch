@@ -2,7 +2,12 @@
  * How to get back what never reached Latch. Laptop: a provider list beside that
  * provider's steps. Phone: one collapsible section each. #stripe opens Stripe.
  */
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 interface Provider {
   id: string;
@@ -16,11 +21,25 @@ const PROVIDERS: Provider[] = [
     id: "stripe",
     name: "Stripe",
     steps: [
-      <>Find events Stripe could not deliver: list events with <code>delivery_success=false</code> for the hours you missed. Stripe keeps them 30 days.</>,
-      <>Send each one again: <code>stripe events resend &lt;event_id&gt; --webhook-endpoint=&lt;endpoint_id&gt;</code>, or press Resend in the Stripe Dashboard (15 days).</>,
+      <>
+        Find events Stripe could not deliver: list events with{" "}
+        <code>delivery_success=false</code> for the hours you missed. Stripe
+        keeps them 30 days.
+      </>,
+      <>
+        Send each one again:{" "}
+        <code>
+          stripe events resend &lt;event_id&gt;
+          --webhook-endpoint=&lt;endpoint_id&gt;
+        </code>
+        , or press Resend in the Stripe Dashboard (15 days).
+      </>,
       "Sending one twice is safe: Latch recognises it.",
     ],
-    docs: { href: "https://docs.stripe.com/webhooks/process-undelivered-events", label: "Stripe’s instructions" },
+    docs: {
+      href: "https://docs.stripe.com/webhooks/process-undelivered-events",
+      label: "Stripe’s instructions",
+    },
   },
   {
     id: "shopify",
@@ -28,9 +47,16 @@ const PROVIDERS: Provider[] = [
     steps: [
       "Open the delivery logs in the Shopify Dev Dashboard to see what failed. They go back 7 days.",
       "If Shopify removed your webhook subscription, add it again.",
-      <>Shopify’s documentation offers no way to send a webhook again. Fetch the orders changed in that time, using <code>updated_at</code>. This data does not pass through Latch.</>,
+      <>
+        Shopify’s documentation offers no way to send a webhook again. Fetch the
+        orders changed in that time, using <code>updated_at</code>. This data
+        does not pass through Latch.
+      </>,
     ],
-    docs: { href: "https://shopify.dev/docs/apps/build/webhooks/troubleshoot", label: "Shopify’s instructions" },
+    docs: {
+      href: "https://shopify.dev/docs/apps/build/webhooks/troubleshoot",
+      label: "Shopify’s instructions",
+    },
   },
   {
     id: "github",
@@ -40,7 +66,10 @@ const PROVIDERS: Provider[] = [
       "Choose each failed delivery and press Redeliver.",
       "Sending one twice is safe: Latch recognises it.",
     ],
-    docs: { href: "https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks", label: "GitHub’s instructions" },
+    docs: {
+      href: "https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks",
+      label: "GitHub’s instructions",
+    },
   },
   {
     id: "refused",
@@ -84,8 +113,16 @@ function useLinked() {
 function Steps({ provider }: { provider: Provider }) {
   return (
     <>
-      <ol>{provider.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
-      {provider.docs && <p><a href={provider.docs.href}>{provider.docs.label}</a></p>}
+      <ol>
+        {provider.steps.map((step, i) => (
+          <li key={i}>{step}</li>
+        ))}
+      </ol>
+      {provider.docs && (
+        <p>
+          <a href={provider.docs.href}>{provider.docs.label}</a>
+        </p>
+      )}
     </>
   );
 }
@@ -103,13 +140,19 @@ export function RecoveryScreen() {
       <div className="headline">
         <h1 tabIndex={-1}>Get missed events back</h1>
         <p>
-          Latch can send again anything it saved. For what never reached it, ask the sender. These steps come from each
-          provider’s documentation and have not been tried on a live account.
+          Latch can send again anything it saved. For what never reached it, ask
+          the sender. These steps come from each provider’s documentation and
+          have not been tried on a live account.
         </p>
       </div>
       {phone ? (
         PROVIDERS.map((p) => (
-          <details className="panel" id={p.id} key={p.id} open={p.id === linked || undefined}>
+          <details
+            className="panel"
+            id={p.id}
+            key={p.id}
+            open={p.id === linked || undefined}
+          >
             <summary>{p.name}</summary>
             <Steps provider={p} />
           </details>
@@ -119,7 +162,14 @@ export function RecoveryScreen() {
           <nav aria-label="Providers">
             <ul>
               {PROVIDERS.map((p) => (
-                <li key={p.id}><a href={`#${p.id}`} aria-current={p === selected ? "true" : undefined}>{p.name}</a></li>
+                <li key={p.id}>
+                  <a
+                    href={`#${p.id}`}
+                    aria-current={p === selected ? "true" : undefined}
+                  >
+                    {p.name}
+                  </a>
+                </li>
               ))}
             </ul>
           </nav>

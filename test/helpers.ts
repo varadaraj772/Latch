@@ -15,13 +15,20 @@ export async function addSource(provider: Provider = "github") {
   const token = `token-${id}`;
   const config =
     provider === "generic"
-      ? JSON.stringify({ signatureHeader: "x-signature", encoding: "hex", eventIdHeader: "x-event-id" })
+      ? JSON.stringify({
+          signatureHeader: "x-signature",
+          encoding: "hex",
+          eventIdHeader: "x-event-id",
+        })
       : null;
   await env.DB.prepare(
     "INSERT INTO sources (id, name, provider, ingest_token, secret_name, secret, config_json) VALUES (?,?,?,?,?,?,?)",
   )
     .bind(
-      id, id, provider, token,
+      id,
+      id,
+      provider,
+      token,
       provider === "generic" ? null : `SECRET_${provider.toUpperCase()}`,
       provider === "generic" ? "test-generic-secret" : null,
       config,
@@ -31,7 +38,11 @@ export async function addSource(provider: Provider = "github") {
 }
 export type Source = Awaited<ReturnType<typeof addSource>>;
 
-export async function addDestination(sources: Source[], mode: Mode = "ok", profile: "fast" | "standard" = "fast") {
+export async function addDestination(
+  sources: Source[],
+  mode: Mode = "ok",
+  profile: "fast" | "standard" = "fast",
+) {
   const id = `dst-${unique()}`;
   await env.DB.batch([
     env.DB.prepare(
@@ -39,21 +50,33 @@ export async function addDestination(sources: Source[], mode: Mode = "ok", profi
        VALUES (?1, ?1, '', 'simulator', ?2, 'whsec-test', ?3, ?4)`,
     ).bind(id, mode, profile, Date.now()),
     ...sources.map((source) =>
-      env.DB.prepare("INSERT INTO routes (source_id, destination_id) VALUES (?, ?)").bind(source.id, id),
+      env.DB.prepare(
+        "INSERT INTO routes (source_id, destination_id) VALUES (?, ?)",
+      ).bind(source.id, id),
     ),
   ]);
   return id;
 }
 
-export async function signedHeaders(provider: Provider, body: string, eventId: string): Promise<Record<string, string>> {
+export async function signedHeaders(
+  provider: Provider,
+  body: string,
+  eventId: string,
+): Promise<Record<string, string>> {
   switch (provider) {
     case "stripe": {
       const t = Math.floor(Date.now() / 1000);
-      return { "stripe-signature": `t=${t},v1=${await hmac("test-stripe-secret", `${t}.${body}`, "hex")}` };
+      return {
+        "stripe-signature": `t=${t},v1=${await hmac("test-stripe-secret", `${t}.${body}`, "hex")}`,
+      };
     }
     case "shopify":
       return {
-        "x-shopify-hmac-sha256": await hmac("test-shopify-secret", body, "base64"),
+        "x-shopify-hmac-sha256": await hmac(
+          "test-shopify-secret",
+          body,
+          "base64",
+        ),
         "x-shopify-webhook-id": eventId,
         "x-shopify-topic": "orders/create",
       };
@@ -64,11 +87,18 @@ export async function signedHeaders(provider: Provider, body: string, eventId: s
         "x-github-event": "push",
       };
     case "generic":
-      return { "x-signature": await hmac("test-generic-secret", body, "hex"), "x-event-id": eventId };
+      return {
+        "x-signature": await hmac("test-generic-secret", body, "hex"),
+        "x-event-id": eventId,
+      };
   }
 }
 
-export async function post(source: Source, body: string, headers: Record<string, string>) {
+export async function post(
+  source: Source,
+  body: string,
+  headers: Record<string, string>,
+) {
   return worker.fetch(`https://latch.test/in/${source.token}`, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
@@ -76,23 +106,38 @@ export async function post(source: Source, body: string, headers: Record<string,
   });
 }
 
-export async function emit(source: Source, eventId: string = crypto.randomUUID(), payload: object = {}) {
+export async function emit(
+  source: Source,
+  eventId: string = crypto.randomUUID(),
+  payload: object = {},
+) {
   const body = JSON.stringify({ id: eventId, type: "test.event", ...payload });
-  return post(source, body, await signedHeaders(source.provider, body, eventId));
+  return post(
+    source,
+    body,
+    await signedHeaders(source.provider, body, eventId),
+  );
 }
 
-const stub = (destinationId: string) => env.DEST.get(env.DEST.idFromName(destinationId));
-export const drain = (destinationId: string) => stub(destinationId).drain(destinationId);
+const stub = (destinationId: string) =>
+  env.DEST.get(env.DEST.idFromName(destinationId));
+export const drain = (destinationId: string) =>
+  stub(destinationId).drain(destinationId);
 
 export const setMode = (destinationId: string, mode: Mode) =>
-  env.DB.prepare("UPDATE destinations SET sim_mode = ? WHERE id = ?").bind(mode, destinationId).run();
+  env.DB.prepare("UPDATE destinations SET sim_mode = ? WHERE id = ?")
+    .bind(mode, destinationId)
+    .run();
 
 /** Skips waiting: makes every retry and probe for a destination due now. */
 export const makeDue = (destinationId: string) =>
   env.DB.batch([
-    env.DB.prepare("UPDATE deliveries SET next_attempt_at = 0 WHERE destination_id = ? AND status = 'pending'")
-      .bind(destinationId),
-    env.DB.prepare("UPDATE destinations SET probe_at = NULL WHERE id = ?").bind(destinationId),
+    env.DB.prepare(
+      "UPDATE deliveries SET next_attempt_at = 0 WHERE destination_id = ? AND status = 'pending'",
+    ).bind(destinationId),
+    env.DB.prepare("UPDATE destinations SET probe_at = NULL WHERE id = ?").bind(
+      destinationId,
+    ),
   ]);
 
 export async function deliveries(destinationId: string) {
@@ -100,7 +145,14 @@ export async function deliveries(destinationId: string) {
     "SELECT id, status, attempt_count, dead_reason, completed_at, created_at FROM deliveries WHERE destination_id = ?",
   )
     .bind(destinationId)
-    .all<{ id: string; status: string; attempt_count: number; dead_reason: string | null; completed_at: number | null; created_at: number }>();
+    .all<{
+      id: string;
+      status: string;
+      attempt_count: number;
+      dead_reason: string | null;
+      completed_at: number | null;
+      created_at: number;
+    }>();
   return results;
 }
 
@@ -110,7 +162,15 @@ export async function attempts(destinationId: string) {
      WHERE d.destination_id = ? ORDER BY a.started_at, a.number`,
   )
     .bind(destinationId)
-    .all<{ delivery_id: string; number: number; started_at: number; finished_at: number | null; outcome: string | null; http_status: number | null; response_snippet: string | null }>();
+    .all<{
+      delivery_id: string;
+      number: number;
+      started_at: number;
+      finished_at: number | null;
+      outcome: string | null;
+      http_status: number | null;
+      response_snippet: string | null;
+    }>();
   return results;
 }
 
@@ -125,11 +185,19 @@ export async function until(check: () => Promise<boolean>, timeoutMs = 10_000) {
 /** Moves a destination's history into the past: the shortened clock for long outages. */
 export const age = (destinationId: string, ms: number) =>
   env.DB.batch([
-    env.DB.prepare("UPDATE destinations SET failing_since = failing_since - ? WHERE id = ?").bind(ms, destinationId),
-    env.DB.prepare("UPDATE deliveries SET created_at = created_at - ? WHERE destination_id = ?").bind(ms, destinationId),
+    env.DB.prepare(
+      "UPDATE destinations SET failing_since = failing_since - ? WHERE id = ?",
+    ).bind(ms, destinationId),
+    env.DB.prepare(
+      "UPDATE deliveries SET created_at = created_at - ? WHERE destination_id = ?",
+    ).bind(ms, destinationId),
   ]);
 
-export async function api(path: string, body?: object, key = "test-access-key") {
+export async function api(
+  path: string,
+  body?: object,
+  key = "test-access-key",
+) {
   return worker.fetch(`https://latch.test/api${path}`, {
     method: body ? "POST" : "GET",
     headers: { authorization: `Bearer ${key}` },
@@ -137,11 +205,20 @@ export async function api(path: string, body?: object, key = "test-access-key") 
   });
 }
 
-export const sentAlerts = async () => (await fetch("http://alerts.test/log")).json<string[]>();
+export const sentAlerts = async () =>
+  (await fetch("http://alerts.test/log")).json<string[]>();
 
 export const incidentsFor = async (destinationId: string) =>
   (
-    await env.DB.prepare("SELECT * FROM incidents WHERE destination_id = ? ORDER BY opened_at")
+    await env.DB.prepare(
+      "SELECT * FROM incidents WHERE destination_id = ? ORDER BY opened_at",
+    )
       .bind(destinationId)
-      .all<{ id: string; resolved_at: number | null; alert_state: string; alert_attempts: number; alert_error: string | null }>()
+      .all<{
+        id: string;
+        resolved_at: number | null;
+        alert_state: string;
+        alert_attempts: number;
+        alert_error: string | null;
+      }>()
   ).results;

@@ -5,17 +5,29 @@
   // Lets the Worker call the sink over public HTTP (error 1042 without it, see docs/SPIKE.md).
   "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,
-  "vars": { "SINK_URL": "https://latch-sink.varadaraj277-3b3.workers.dev", "REQUEST_TIMEOUT_MS": "10000", "PUBLIC_URL": "https://latch.varadaraj277-3b3.workers.dev", "DISPLAY_TIME_ZONE": "Asia/Kolkata", "PLAYGROUND_DAILY_CAP": "500" },
+  "vars": {
+    "SINK_URL": "https://latch-sink.varadaraj277-3b3.workers.dev",
+    "REQUEST_TIMEOUT_MS": "10000",
+    "PUBLIC_URL": "https://latch.varadaraj277-3b3.workers.dev",
+    "DISPLAY_TIME_ZONE": "Asia/Kolkata",
+    "PLAYGROUND_DAILY_CAP": "500",
+  },
   "d1_databases": [
-    { "binding": "DB", "database_name": "latch", "database_id": "f459dc89-7b69-4954-b40b-ff86ac8faa37" }
+    {
+      "binding": "DB",
+      "database_name": "latch",
+      "database_id": "f459dc89-7b69-4954-b40b-ff86ac8faa37",
+    },
   ],
-  "durable_objects": { "bindings": [{ "name": "DEST", "class_name": "Destination" }] },
+  "durable_objects": {
+    "bindings": [{ "name": "DEST", "class_name": "Destination" }],
+  },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Destination"] }],
   "triggers": { "crons": ["* * * * *"] },
   // The React app. Unknown paths load it; API, ingest and health go to the Worker.
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/in/*", "/healthz"]
-  }
+    "run_worker_first": ["/api/*", "/in/*", "/healthz"],
+  },
 }

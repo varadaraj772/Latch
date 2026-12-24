@@ -48,25 +48,25 @@ function SignIn({ onDone }: { onDone: () => void }) {
         </p>
         <form onSubmit={(e) => void submit(e)}>
           <label htmlFor="key" className="sr-only">
-          Access key
-        </label>
-        <input
-          id="key"
-          type="password"
-          autoComplete="current-password"
-          placeholder="Access key"
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-        />
-        <button className="button primary" disabled={busy || !key.trim()}>
-          {busy ? "Checking…" : "Open"}
-        </button>
-      </form>
-      {error && (
-        <p className="red" role="alert">
-          {error}
-        </p>
-      )}
+            Access key
+          </label>
+          <input
+            id="key"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Access key"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
+          <button className="button primary" disabled={busy || !key.trim()}>
+            {busy ? "Checking…" : "Open"}
+          </button>
+        </form>
+        {error && (
+          <p className="red" role="alert">
+            {error}
+          </p>
+        )}
         <p className="muted">
           Reviewing this? The access key is in the submission message.
         </p>
@@ -76,7 +76,13 @@ function SignIn({ onDone }: { onDone: () => void }) {
 }
 
 /** The same on every screen but sign-in. Sign out only for someone who is signed in. */
-function Header({ current, onSignOut }: { current: string; onSignOut?: () => void }) {
+function Header({
+  current,
+  onSignOut,
+}: {
+  current: string;
+  onSignOut?: () => void;
+}) {
   return (
     <header>
       <Link to="/" className="brand">
@@ -95,7 +101,13 @@ function Header({ current, onSignOut }: { current: string; onSignOut?: () => voi
       </nav>
       {onSignOut && (
         <span className="signout">
-          <ConfirmButton label="Sign out" title="Sign out?" className="button" danger onConfirm={onSignOut}>
+          <ConfirmButton
+            label="Sign out"
+            title="Sign out?"
+            className="button"
+            danger
+            onConfirm={onSignOut}
+          >
             <p>You’ll need the access key to get back in.</p>
           </ConfirmButton>
         </span>
@@ -105,7 +117,8 @@ function Header({ current, onSignOut }: { current: string; onSignOut?: () => voi
 }
 
 /** "/recovery.html" is where the guide used to live; old links keep working. */
-const isGuide = (pathname: string) => pathname === "/recovery" || pathname === "/recovery.html";
+const isGuide = (pathname: string) =>
+  pathname === "/recovery" || pathname === "/recovery.html";
 
 function App() {
   const [signedIn, setSignedIn] = useState(!!savedKey());
@@ -135,7 +148,10 @@ function App() {
   const eventId = pathname.match(/^\/events\/([^/]+)$/)?.[1];
   return (
     <div className="page">
-      <Header current={guide ? "/recovery" : pathname} onSignOut={signedIn ? signOut : undefined} />
+      <Header
+        current={guide ? "/recovery" : pathname}
+        onSignOut={signedIn ? signOut : undefined}
+      />
       <main>
         {guide ? (
           <RecoveryScreen />

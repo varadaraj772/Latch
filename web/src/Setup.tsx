@@ -1,17 +1,30 @@
 /** The apps Latch sends to and the services that send to it, and adding more of each. */
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
 import { api, type Created, type Setup } from "./api";
 import { BackHome, Failed, Loading, useResource } from "./ui";
 import { Status, sourceName } from "./words";
 
-const listed = (names: string | null) => names?.split(",").map(sourceName).join(", ");
+const listed = (names: string | null) =>
+  names?.split(",").map(sourceName).join(", ");
 
 function Copy({ value, what }: { value: string; what: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <span className="copy">
       <code>{value}</code>
-      <button type="button" className="button" onClick={() => void navigator.clipboard.writeText(value).then(() => setCopied(true))}>
+      <button
+        type="button"
+        className="button"
+        onClick={() =>
+          void navigator.clipboard.writeText(value).then(() => setCopied(true))
+        }
+      >
         {copied ? "Copied" : `Copy ${what}`}
       </button>
     </span>
@@ -24,7 +37,9 @@ function Added({ created, onDone }: { created: Created; onDone: () => void }) {
   useEffect(() => heading.current?.focus(), []);
   return (
     <section className="panel once" aria-labelledby="added">
-      <h2 id="added" ref={heading} tabIndex={-1}>{created.name} was added</h2>
+      <h2 id="added" ref={heading} tabIndex={-1}>
+        {created.name} was added
+      </h2>
       {created.ingest_url && (
         <>
           <p>Give the service this address to send to:</p>
@@ -33,22 +48,41 @@ function Added({ created, onDone }: { created: Created; onDone: () => void }) {
       )}
       {created.secret ? (
         <>
-          <p><b>Copy the signing secret now. Latch will not show it again.</b></p>
+          <p>
+            <b>Copy the signing secret now. Latch will not show it again.</b>
+          </p>
           <Copy value={created.secret} what="secret" />
           <p className="muted">
-            {created.ingest_url
-              ? "The service signs each request body with it, using HMAC-SHA256."
-              : <>Your app can check that a request came from Latch: <code>webhook-signature</code> is <code>v1,</code> then the base64 HMAC-SHA256 of <code>webhook-id.webhook-timestamp.body</code> with this secret.</>}
+            {created.ingest_url ? (
+              "The service signs each request body with it, using HMAC-SHA256."
+            ) : (
+              <>
+                Your app can check that a request came from Latch:{" "}
+                <code>webhook-signature</code> is <code>v1,</code> then the
+                base64 HMAC-SHA256 of{" "}
+                <code>webhook-id.webhook-timestamp.body</code> with this secret.
+              </>
+            )}
           </p>
         </>
-      ) : <p>It uses the secret you entered. Latch will not show it.</p>}
-      <button className="button primary" onClick={onDone}>I have copied what I need</button>
+      ) : (
+        <p>It uses the secret you entered. Latch will not show it.</p>
+      )}
+      <button className="button primary" onClick={onDone}>
+        I have copied what I need
+      </button>
     </section>
   );
 }
 
 /** A folded form that reports the server's plain message when it is refused. */
-function AddForm({ label, path, fields, onAdded, children }: {
+function AddForm({
+  label,
+  path,
+  fields,
+  onAdded,
+  children,
+}: {
   label: string;
   path: string;
   fields: (form: FormData) => object;
@@ -77,29 +111,65 @@ function AddForm({ label, path, fields, onAdded, children }: {
       <summary>{label}</summary>
       <form onSubmit={(e) => void submit(e)}>
         {children}
-        {error && <p className="red" role="alert">{error}</p>}
-        <button className="button primary" disabled={busy}>{busy ? "Adding…" : label}</button>
+        {error && (
+          <p className="red" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="button primary" disabled={busy}>
+          {busy ? "Adding…" : label}
+        </button>
       </form>
     </details>
   );
 }
 
-function Field({ label, hint, name, ...input }: { label: string; hint?: string; name: string; placeholder?: string; type?: string; required?: boolean }) {
+function Field({
+  label,
+  hint,
+  name,
+  ...input
+}: {
+  label: string;
+  hint?: string;
+  name: string;
+  placeholder?: string;
+  type?: string;
+  required?: boolean;
+}) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input name={name} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} {...input} />
+      <input
+        name={name}
+        autoCapitalize="none"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        {...input}
+      />
       {hint && <small>{hint}</small>}
     </label>
   );
 }
 
-function Choices({ legend, name, options }: { legend: string; name: string; options: { id: string; name: string }[] }) {
+function Choices({
+  legend,
+  name,
+  options,
+}: {
+  legend: string;
+  name: string;
+  options: { id: string; name: string }[];
+}) {
   return (
     <fieldset>
       <legend>{legend}</legend>
       {options.map((o) => (
-        <label key={o.id} className="check"><input type="checkbox" name={name} value={o.id} /> {sourceName(o.name)}</label>
+        <label key={o.id} className="check">
+          <input type="checkbox" name={name} value={o.id} />{" "}
+          {sourceName(o.name)}
+        </label>
       ))}
     </fieldset>
   );
@@ -110,7 +180,13 @@ const text = (form: FormData, name: string) => {
   return typeof value === "string" ? value : "";
 };
 
-function PauseButton({ app, onDone }: { app: Setup["apps"][number]; onDone: () => void }) {
+function PauseButton({
+  app,
+  onDone,
+}: {
+  app: Setup["apps"][number];
+  onDone: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = async () => {
@@ -127,16 +203,29 @@ function PauseButton({ app, onDone }: { app: Setup["apps"][number]; onDone: () =
   };
   return (
     <>
-      <button className="button" disabled={busy} onClick={() => void set()} aria-label={`${app.paused ? "Resume" : "Pause"} ${app.name}`}>
+      <button
+        className="button"
+        disabled={busy}
+        onClick={() => void set()}
+        aria-label={`${app.paused ? "Resume" : "Pause"} ${app.name}`}
+      >
         {app.paused ? "Resume" : "Pause"}
       </button>
-      {error && <p className="red" role="alert">{error}</p>}
+      {error && (
+        <p className="red" role="alert">
+          {error}
+        </p>
+      )}
     </>
   );
 }
 
 export function SetupScreen({ onDenied }: { onDenied: () => void }) {
-  const { data, error, reload } = useResource<Setup>("/setup", undefined, onDenied);
+  const { data, error, reload } = useResource<Setup>(
+    "/setup",
+    undefined,
+    onDenied,
+  );
   const [created, setCreated] = useState<Created>();
   const added = (next: Created) => {
     setCreated(next);
@@ -147,11 +236,20 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
       <BackHome />
       <div className="headline">
         <h1 tabIndex={-1}>Apps and sources</h1>
-        <p>A source is a service that sends events to Latch. An app is where Latch sends them on.</p>
+        <p>
+          A source is a service that sends events to Latch. An app is where
+          Latch sends them on.
+        </p>
       </div>
       {error && <Failed error={error} retry={reload} stale={!!data} />}
       {!data && !error && <Loading label="Loading your apps and sources" />}
-      {created && <Added key={created.name} created={created} onDone={() => setCreated(undefined)} />}
+      {created && (
+        <Added
+          key={created.name}
+          created={created}
+          onDone={() => setCreated(undefined)}
+        />
+      )}
       {data && (
         <div className="setup">
           <section aria-labelledby="apps">
@@ -162,19 +260,54 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                   <span>
                     <b>{app.name}</b>
                     <small>{app.url ?? "Practice app run by Latch"}</small>
-                    <small>{app.sources ? `Gets events from ${listed(app.sources)}` : "Gets no events"}</small>
-                    {!!app.paused && <Status icon="paused" tone="amber">Paused</Status>}
+                    <small>
+                      {app.sources
+                        ? `Gets events from ${listed(app.sources)}`
+                        : "Gets no events"}
+                    </small>
+                    {!!app.paused && (
+                      <Status icon="paused" tone="amber">
+                        Paused
+                      </Status>
+                    )}
                   </span>
-                  <span><PauseButton app={app} onDone={reload} /></span>
+                  <span>
+                    <PauseButton app={app} onDone={reload} />
+                  </span>
                 </li>
               ))}
             </ul>
-            <AddForm label="Add app" path="/setup/apps" onAdded={added}
-              fields={(f) => ({ name: text(f, "name"), url: text(f, "url"), sourceIds: f.getAll("sourceIds") })}>
-              <Field label="Name" name="name" placeholder="Analytics app" required />
-              <Field label="Address Latch sends to" name="url" type="url" placeholder="https://example.com/webhooks" required />
-              <Choices legend="It gets events from" name="sourceIds" options={data.sources} />
-              <p className="muted">Sample events from Try it are never sent to your apps.</p>
+            <AddForm
+              label="Add app"
+              path="/setup/apps"
+              onAdded={added}
+              fields={(f) => ({
+                name: text(f, "name"),
+                url: text(f, "url"),
+                sourceIds: f.getAll("sourceIds"),
+              })}
+            >
+              <Field
+                label="Name"
+                name="name"
+                placeholder="Analytics app"
+                required
+              />
+              <Field
+                label="Address Latch sends to"
+                name="url"
+                type="url"
+                placeholder="https://example.com/webhooks"
+                required
+              />
+              <Choices
+                legend="It gets events from"
+                name="sourceIds"
+                options={data.sources}
+              />
+              <p className="muted">
+                Sample events from Try it are never sent to your apps.
+              </p>
             </AddForm>
           </section>
           <section aria-labelledby="sources">
@@ -184,7 +317,11 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                 <li key={source.id}>
                   <span>
                     <b>{sourceName(source.name)}</b>
-                    <small>{source.apps ? `Sent on to ${source.apps.split(",").join(", ")}` : "Sent nowhere"}</small>
+                    <small>
+                      {source.apps
+                        ? `Sent on to ${source.apps.split(",").join(", ")}`
+                        : "Sent nowhere"}
+                    </small>
                     <details>
                       <summary>Address to send to</summary>
                       <Copy value={source.ingest_url} what="address" />
@@ -193,23 +330,59 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                 </li>
               ))}
             </ul>
-            <AddForm label="Add source" path="/setup/sources" onAdded={added}
+            <AddForm
+              label="Add source"
+              path="/setup/sources"
+              onAdded={added}
               fields={(f) => ({
-                name: text(f, "name"), signatureHeader: text(f, "signatureHeader"), encoding: text(f, "encoding"),
-                eventIdHeader: text(f, "eventIdHeader"), typeHeader: text(f, "typeHeader"), secret: text(f, "secret"),
+                name: text(f, "name"),
+                signatureHeader: text(f, "signatureHeader"),
+                encoding: text(f, "encoding"),
+                eventIdHeader: text(f, "eventIdHeader"),
+                typeHeader: text(f, "typeHeader"),
+                secret: text(f, "secret"),
                 appIds: f.getAll("appIds"),
-              })}>
-              <p className="muted">For a service other than Stripe, Shopify or GitHub that signs each request body with HMAC-SHA256. Its documentation names the headers.</p>
+              })}
+            >
+              <p className="muted">
+                For a service other than Stripe, Shopify or GitHub that signs
+                each request body with HMAC-SHA256. Its documentation names the
+                headers.
+              </p>
               <Field label="Name" name="name" placeholder="Courier" required />
-              <Field label="Header that carries the signature" name="signatureHeader" placeholder="X-Signature" required />
+              <Field
+                label="Header that carries the signature"
+                name="signatureHeader"
+                placeholder="X-Signature"
+                required
+              />
               <label className="field">
                 <span>The signature is written in</span>
-                <select name="encoding"><option value="hex">hex (0-9 and a-f)</option><option value="base64">base64</option></select>
+                <select name="encoding">
+                  <option value="hex">hex (0-9 and a-f)</option>
+                  <option value="base64">base64</option>
+                </select>
               </label>
-              <Field label="Header with the event’s ID (optional)" name="eventIdHeader" hint="Without it, an event sent twice is saved twice." />
-              <Field label="Header with the event’s type (optional)" name="typeHeader" />
-              <Field label="Signing secret (optional)" name="secret" type="password" hint="Paste the service’s secret, or leave empty and Latch makes one." />
-              <Choices legend="Send its events to" name="appIds" options={data.apps} />
+              <Field
+                label="Header with the event’s ID (optional)"
+                name="eventIdHeader"
+                hint="Without it, an event sent twice is saved twice."
+              />
+              <Field
+                label="Header with the event’s type (optional)"
+                name="typeHeader"
+              />
+              <Field
+                label="Signing secret (optional)"
+                name="secret"
+                type="password"
+                hint="Paste the service’s secret, or leave empty and Latch makes one."
+              />
+              <Choices
+                legend="Send its events to"
+                name="appIds"
+                options={data.apps}
+              />
             </AddForm>
           </section>
         </div>

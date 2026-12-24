@@ -32,7 +32,12 @@ export function Link({
     navigate(to);
   };
   return (
-    <a href={to} className={className} aria-current={current ? "page" : undefined} onClick={go}>
+    <a
+      href={to}
+      className={className}
+      aria-current={current ? "page" : undefined}
+      onClick={go}
+    >
       {children}
     </a>
   );
@@ -82,7 +87,11 @@ export function useResource<T>(
   }, [load, everyMs]);
 
   const current = state.path === path ? state : { path };
-  return { data: current.data, error: current.error, reload: () => void load() };
+  return {
+    data: current.data,
+    error: current.error,
+    reload: () => void load(),
+  };
 }
 
 export function Loading({ label }: { label: string }) {
@@ -197,7 +206,11 @@ export function ConfirmButton({
           <button className="button" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
-          <button className={`button ${danger ? "danger" : "primary"}`} disabled={busy} onClick={() => void confirm()}>
+          <button
+            className={`button ${danger ? "danger" : "primary"}`}
+            disabled={busy}
+            onClick={() => void confirm()}
+          >
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>
@@ -238,8 +251,8 @@ export function ReplayButton({
     >
       <p>The history so far is kept.</p>
       <p>
-        Newer events may have arrived since. Your app should check the order as it
-        is now before changing it.
+        Newer events may have arrived since. Your app should check the order as
+        it is now before changing it.
       </p>
     </ConfirmButton>
   );

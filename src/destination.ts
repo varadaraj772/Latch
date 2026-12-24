@@ -18,7 +18,8 @@ export class Destination extends DurableObject<Env> {
 
   /** Called after new work is committed, and by the sweeper. */
   async wake(destinationId: string): Promise<void> {
-    if (!(await this.ctx.storage.get("id"))) await this.ctx.storage.put("id", destinationId);
+    if (!(await this.ctx.storage.get("id")))
+      await this.ctx.storage.put("id", destinationId);
     this.dirty = true;
     this.poke();
     await this.ctx.storage.setAlarm(Date.now());
@@ -33,7 +34,9 @@ export class Destination extends DurableObject<Env> {
   drain(destinationId: string): Promise<void> {
     this.dirty = true;
     this.poke();
-    this.running ??= this.loop(destinationId).finally(() => (this.running = undefined));
+    this.running ??= this.loop(destinationId).finally(
+      () => (this.running = undefined),
+    );
     return this.running;
   }
 
@@ -56,20 +59,42 @@ export class Destination extends DurableObject<Env> {
           await store.expireHeld(db, destination, profile, now);
           const limit = allowedInFlight(destination, now);
           const free = limit - active.size;
-          for (const deliveryId of free > 0 ? await store.dueDeliveries(db, id, free, now) : []) {
+          for (const deliveryId of free > 0
+            ? await store.dueDeliveries(db, id, free, now)
+            : []) {
             const claimedAt = Date.now();
             const probe = destination.consecutive_failures >= PROBE_AFTER;
-            const claimed = await store.claim(db, id, deliveryId, limit, leaseMs, claimedAt, probe);
+            const claimed = await store.claim(
+              db,
+              id,
+              deliveryId,
+              limit,
+              leaseMs,
+              claimedAt,
+              probe,
+            );
             if (!claimed) break;
-            const job: Promise<void> = this.attempt(destination, claimed, claimedAt, timeoutMs)
+            const job: Promise<void> = this.attempt(
+              destination,
+              claimed,
+              claimedAt,
+              timeoutMs,
+            )
               // A failed write leaves the lease to expire; the delivery is retried.
-              .catch((cause) => console.error(`Attempt on ${claimed.deliveryId} was not recorded`, cause))
+              .catch((cause) =>
+                console.error(
+                  `Attempt on ${claimed.deliveryId} was not recorded`,
+                  cause,
+                ),
+              )
               .finally(() => active.delete(job));
             active.add(job);
           }
         }
         // Opens, files and resolves this destination's incident, and sends its alert.
-        await reconcile(this.env, id).catch((cause) => console.error(`Incident check failed for ${id}`, cause));
+        await reconcile(this.env, id).catch((cause) =>
+          console.error(`Incident check failed for ${id}`, cause),
+        );
       }
       if (active.size > 0) {
         await Promise.race([...active, poked]);
@@ -81,7 +106,12 @@ export class Destination extends DurableObject<Env> {
     }
   }
 
-  private async attempt(destination: store.DestinationRow, claimed: store.Claim, startedAt: number, timeoutMs: number) {
+  private async attempt(
+    destination: store.DestinationRow,
+    claimed: store.Claim,
+    startedAt: number,
+    timeoutMs: number,
+  ) {
     const url =
       destination.kind === "simulator"
         ? `${this.env.SINK_URL}/receive?mode=${destination.sim_mode}`
@@ -100,12 +130,23 @@ export class Destination extends DurableObject<Env> {
       timeoutMs,
     );
     const profile = PROFILES[destination.retry_profile];
-    await store.record(this.env.DB, destination.id, claimed, sent, profile, startedAt, Date.now());
+    await store.record(
+      this.env.DB,
+      destination.id,
+      claimed,
+      sent,
+      profile,
+      startedAt,
+      Date.now(),
+    );
   }
 
   private async schedule(id: string): Promise<void> {
     const destination = await store.getDestination(this.env.DB, id);
-    const next = destination && !destination.paused ? await store.nextWakeAt(this.env.DB, id) : null;
+    const next =
+      destination && !destination.paused
+        ? await store.nextWakeAt(this.env.DB, id)
+        : null;
     if (next === null) await this.ctx.storage.deleteAlarm();
     else await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 1_000));
   }

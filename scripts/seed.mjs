@@ -26,13 +26,21 @@ const sql = [
       `INSERT INTO destinations (id, name, url, kind, signing_secret, created_at) VALUES ('${id}', '${name}', '', 'simulator', '${random()}', ${now});`,
   ),
   ...sources.flatMap((s) =>
-    destinations.map(([id]) => `INSERT INTO routes (source_id, destination_id) VALUES ('src-${s.provider}', '${id}');`),
+    destinations.map(
+      ([id]) =>
+        `INSERT INTO routes (source_id, destination_id) VALUES ('src-${s.provider}', '${id}');`,
+    ),
   ),
 ].join("\n");
 
 writeFileSync("seed.sql", sql, { mode: 0o600 });
 writeFileSync(
   ".dev.vars",
-  sources.map((s) => `${s.secretName}=${s.secret}\nINGEST_TOKEN_${s.provider.toUpperCase()}=${s.token}`).join("\n") + `\nACCESS_KEY=${random()}\n`,
+  sources
+    .map(
+      (s) =>
+        `${s.secretName}=${s.secret}\nINGEST_TOKEN_${s.provider.toUpperCase()}=${s.token}`,
+    )
+    .join("\n") + `\nACCESS_KEY=${random()}\n`,
   { mode: 0o600 },
 );

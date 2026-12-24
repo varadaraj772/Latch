@@ -7,5 +7,10 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["scripts", "vite.config.ts", "vitest.config.ts", "eslint.config.js"]
+  "include": [
+    "scripts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "eslint.config.js"
+  ]
 }

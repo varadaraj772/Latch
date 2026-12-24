@@ -14,12 +14,24 @@ export interface RetryProfile {
 
 export const PROFILES: Record<"standard" | "fast", RetryProfile> = {
   standard: {
-    baseMs: 10_000, factor: 3, capMs: 600_000, maxAttempts: 10, holdMs: 24 * 3_600_000, incidentAfterMs: 15 * 60_000,
-    probeBaseMs: 30_000, probeCapMs: 300_000,
+    baseMs: 10_000,
+    factor: 3,
+    capMs: 600_000,
+    maxAttempts: 10,
+    holdMs: 24 * 3_600_000,
+    incidentAfterMs: 15 * 60_000,
+    probeBaseMs: 30_000,
+    probeCapMs: 300_000,
   },
   fast: {
-    baseMs: 2_000, factor: 2, capMs: 10_000, maxAttempts: 5, holdMs: 5 * 60_000, incidentAfterMs: 60_000,
-    probeBaseMs: 5_000, probeCapMs: 20_000,
+    baseMs: 2_000,
+    factor: 2,
+    capMs: 10_000,
+    maxAttempts: 5,
+    holdMs: 5 * 60_000,
+    incidentAfterMs: 60_000,
+    probeBaseMs: 5_000,
+    probeCapMs: 20_000,
   },
 };
 
@@ -31,8 +43,15 @@ export const PROBE_AFTER = 3;
 export const HUNG_BUDGET_MS = 3_600_000;
 
 /** Exponential backoff with equal jitter: between half and all of the nominal delay. */
-export function backoffMs(profile: RetryProfile, attempt: number, random = Math.random()): number {
-  const nominal = Math.min(profile.capMs, profile.baseMs * profile.factor ** (attempt - 1));
+export function backoffMs(
+  profile: RetryProfile,
+  attempt: number,
+  random = Math.random(),
+): number {
+  const nominal = Math.min(
+    profile.capMs,
+    profile.baseMs * profile.factor ** (attempt - 1),
+  );
   return Math.round(nominal / 2 + (random * nominal) / 2);
 }
 
@@ -48,7 +67,8 @@ export interface Health {
 /** How many deliveries may be in flight to a destination right now. */
 export function allowedInFlight(health: Health, now: number): number {
   if (health.probe_at !== null && health.probe_at > now) return 0;
-  const overBudget = health.hung_day === utcDay(now) && health.hung_ms >= HUNG_BUDGET_MS;
+  const overBudget =
+    health.hung_day === utcDay(now) && health.hung_ms >= HUNG_BUDGET_MS;
   if (overBudget) return 1;
   // The limit shrinks with each failure, so a freed slot is not refilled on the way to probe mode.
   return Math.max(1, MAX_IN_FLIGHT - health.consecutive_failures);

@@ -2,10 +2,20 @@ import { abortAllDurableObjects } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { sweep } from "../src/sweeper";
 import {
-  addDestination, addSource, attempts, deliveries, drain, emit, env, makeDue, setMode, until,
+  addDestination,
+  addSource,
+  attempts,
+  deliveries,
+  drain,
+  emit,
+  env,
+  makeDue,
+  setMode,
+  until,
 } from "./helpers";
 
-const statuses = async (destination: string) => (await deliveries(destination)).map((d) => d.status);
+const statuses = async (destination: string) =>
+  (await deliveries(destination)).map((d) => d.status);
 const all = (destination: string, status: string) => async () => {
   const list = await statuses(destination);
   return list.length > 0 && list.every((s) => s === status);
@@ -15,7 +25,14 @@ const all = (destination: string, status: string) => async () => {
 async function peakConcurrency(destination: string) {
   const list = await attempts(destination);
   return Math.max(
-    ...list.map((a) => list.filter((b) => b.started_at <= a.started_at && (b.finished_at ?? Infinity) > a.started_at).length),
+    ...list.map(
+      (a) =>
+        list.filter(
+          (b) =>
+            b.started_at <= a.started_at &&
+            (b.finished_at ?? Infinity) > a.started_at,
+        ).length,
+    ),
   );
 }
 
@@ -30,7 +47,10 @@ describe("delivery", () => {
     expect(await statuses(healthy)).toEqual(["succeeded"]);
     expect(await statuses(failing)).toEqual(["pending"]);
     expect((await attempts(failing))[0]).toMatchObject({
-      number: 1, outcome: "http_error", http_status: 500, response_snippet: "receiver: fail",
+      number: 1,
+      outcome: "http_error",
+      http_status: 500,
+      response_snippet: "receiver: fail",
     });
   });
 
@@ -54,13 +74,22 @@ describe("delivery", () => {
     await emit(source);
     for (let i = 0; i < 5; i++) {
       // Other deliveries succeeding is what resets this counter in real traffic.
-      await env.DB.prepare("UPDATE destinations SET consecutive_failures = 0 WHERE id = ?").bind(destination).run();
+      await env.DB.prepare(
+        "UPDATE destinations SET consecutive_failures = 0 WHERE id = ?",
+      )
+        .bind(destination)
+        .run();
       await makeDue(destination);
       await drain(destination);
     }
     await until(all(destination, "dead"));
-    expect((await deliveries(destination))[0]).toMatchObject({ attempt_count: 5, dead_reason: "attempts_exhausted" });
-    expect((await attempts(destination)).map((a) => a.number)).toEqual([1, 2, 3, 4, 5]);
+    expect((await deliveries(destination))[0]).toMatchObject({
+      attempt_count: 5,
+      dead_reason: "attempts_exhausted",
+    });
+    expect((await attempts(destination)).map((a) => a.number)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
   });
 
   it("sends one request at a time to a destination that keeps failing", async () => {
@@ -83,7 +112,9 @@ describe("delivery", () => {
     await Promise.all(Array.from({ length: 30 }, () => emit(source)));
     await until(all(healthy, "succeeded"));
 
-    const latencies = (await deliveries(healthy)).map((d) => d.completed_at! - d.created_at).sort((a, b) => a - b);
+    const latencies = (await deliveries(healthy))
+      .map((d) => d.completed_at! - d.created_at)
+      .sort((a, b) => a - b);
     expect(latencies).toHaveLength(30);
     expect(latencies[Math.ceil(30 * 0.95) - 1]).toBeLessThan(5_000);
     expect(await statuses(hanging)).not.toContain("succeeded");
@@ -103,11 +134,17 @@ describe("recovery", () => {
     const source = await addSource();
     const destination = await addDestination([], "ok");
     await emit(source);
-    const event = await env.DB.prepare("SELECT id FROM events WHERE source_id = ?").bind(source.id).first<{ id: string }>();
+    const event = await env.DB.prepare(
+      "SELECT id FROM events WHERE source_id = ?",
+    )
+      .bind(source.id)
+      .first<{ id: string }>();
     await env.DB.prepare(
       `INSERT INTO deliveries (id, event_id, destination_id, status, next_attempt_at, created_at)
        VALUES (?, ?, ?, 'pending', 0, ?)`,
-    ).bind(crypto.randomUUID(), event!.id, destination, Date.now()).run();
+    )
+      .bind(crypto.randomUUID(), event!.id, destination, Date.now())
+      .run();
 
     expect(await sweep(env)).toContain(destination);
     await until(all(destination, "succeeded"));
@@ -122,9 +159,16 @@ describe("recovery", () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(await statuses(destination)).toEqual(["in_flight"]);
 
-    await env.DB.prepare("UPDATE deliveries SET lease_expires_at = 0 WHERE destination_id = ?").bind(destination).run();
+    await env.DB.prepare(
+      "UPDATE deliveries SET lease_expires_at = 0 WHERE destination_id = ?",
+    )
+      .bind(destination)
+      .run();
     expect(await sweep(env)).toContain(destination);
     await until(all(destination, "succeeded"));
-    expect((await attempts(destination)).map((a) => a.outcome)).toEqual(["unknown", "succeeded"]);
+    expect((await attempts(destination)).map((a) => a.outcome)).toEqual([
+      "unknown",
+      "succeeded",
+    ]);
   });
 });

@@ -28,8 +28,19 @@ export interface Problem extends Counts {
   alerted_at: number | null;
   held_until: number | null;
   failure: Failure | null;
-  by_source: { source: string; records: number; unidentified: number; repositories: number }[];
-  top: { source: string; kind: "customer"; who: string; count: number; first: number }[];
+  by_source: {
+    source: string;
+    records: number;
+    unidentified: number;
+    repositories: number;
+  }[];
+  top: {
+    source: string;
+    kind: "customer";
+    who: string;
+    count: number;
+    first: number;
+  }[];
 }
 
 export interface Destination {

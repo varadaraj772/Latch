@@ -14,7 +14,10 @@ export interface Source {
   config_json: string | null;
 }
 
-async function readCapped(request: Request, limit: number): Promise<Uint8Array | null> {
+async function readCapped(
+  request: Request,
+  limit: number,
+): Promise<Uint8Array | null> {
   if (Number(request.headers.get("content-length") ?? 0) > limit) return null;
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -29,7 +32,9 @@ async function readCapped(request: Request, limit: number): Promise<Uint8Array |
 
 function storedHeaders(headers: Headers): string {
   const hidden = /^(authorization|cookie|cf-|x-forwarded-|x-real-ip)/;
-  return JSON.stringify(Object.fromEntries([...headers].filter(([name]) => !hidden.test(name))));
+  return JSON.stringify(
+    Object.fromEntries([...headers].filter(([name]) => !hidden.test(name))),
+  );
 }
 
 export async function ingest(c: Context<{ Bindings: Env }>): Promise<Response> {
@@ -41,13 +46,25 @@ export async function ingest(c: Context<{ Bindings: Env }>): Promise<Response> {
   if (!source) return c.json({ error: "Unknown ingest URL" }, 404);
 
   const bytes = await readCapped(c.req.raw, MAX_BODY_BYTES);
-  const result = await accept(c.env, (work) => c.executionCtx.waitUntil(work), source, c.req.raw.headers, bytes, Date.now());
+  const result = await accept(
+    c.env,
+    (work) => c.executionCtx.waitUntil(work),
+    source,
+    c.req.raw.headers,
+    bytes,
+    Date.now(),
+  );
   return c.json(result.body, result.status);
 }
 
 interface Result {
   status: 200 | 202 | 401 | 413 | 415 | 500;
-  body: { id?: string; duplicate?: boolean; deliveries?: number; error?: string };
+  body: {
+    id?: string;
+    duplicate?: boolean;
+    deliveries?: number;
+    error?: string;
+  };
 }
 
 /** Verifies and stores one request from a known source. `bytes` is null when it was too large to read. */
@@ -61,7 +78,11 @@ export async function accept(
   /** Made-up events: deliver to Latch's own practice apps only. */
   practiceOnly = false,
 ): Promise<Result> {
-  const reject = async (reason: string, status: 401 | 413 | 415, message: string): Promise<Result> => {
+  const reject = async (
+    reason: string,
+    status: 401 | 413 | 415,
+    message: string,
+  ): Promise<Result> => {
     await env.DB.prepare(
       `INSERT INTO ingest_rejections (source_id, reason, minute) VALUES (?, ?, ?)
        ON CONFLICT DO UPDATE SET count = count + 1`,
@@ -74,33 +95,57 @@ export async function accept(
   if (!bytes) return reject("too_large", 413, "Payload is larger than 512 KB");
   let body: string;
   try {
-    body = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    body = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      bytes,
+    );
   } catch {
     return reject("not_utf8", 415, "Payload is not UTF-8 text");
   }
 
-  const secret = source.secret ?? (source.secret_name ? env[source.secret_name] : null);
+  const secret =
+    source.secret ?? (source.secret_name ? env[source.secret_name] : null);
   if (typeof secret !== "string" || !secret) {
     console.error(`Source ${source.id} has no signing secret configured`);
-    return { status: 500, body: { error: "This source has no signing secret configured" } };
+    return {
+      status: 500,
+      body: { error: "This source has no signing secret configured" },
+    };
   }
-  const config = source.config_json ? genericConfig.parse(JSON.parse(source.config_json)) : null;
+  const config = source.config_json
+    ? genericConfig.parse(JSON.parse(source.config_json))
+    : null;
   if (!(await verify(source.provider, config, secret, headers, body, now))) {
     return reject("bad_signature", 401, "Signature did not match");
   }
 
-  const { providerEventId, type, subject } = describe(source.provider, config, headers, body);
+  const { providerEventId, type, subject } = describe(
+    source.provider,
+    config,
+    headers,
+    body,
+  );
   const eventId = crypto.randomUUID();
   // One transaction: the event, a delivery per route, and the duplicate counter.
-  const [, deliveries, duplicate] = await env.DB.batch<{ destination_id: string; id: string }>([
+  const [, deliveries, duplicate] = await env.DB.batch<{
+    destination_id: string;
+    id: string;
+  }>([
     env.DB.prepare(
       `INSERT INTO events (id, source_id, provider_event_id, type, headers_json, body, received_at,
                            subject_kind, subject_id, subject_email)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
        ON CONFLICT (source_id, provider_event_id) DO NOTHING`,
     ).bind(
-      eventId, source.id, providerEventId, type, storedHeaders(headers), body, now,
-      subject?.kind ?? null, subject?.id ?? null, subject?.email ?? null,
+      eventId,
+      source.id,
+      providerEventId,
+      type,
+      storedHeaders(headers),
+      body,
+      now,
+      subject?.kind ?? null,
+      subject?.id ?? null,
+      subject?.email ?? null,
     ),
     env.DB.prepare(
       `INSERT INTO deliveries (id, event_id, destination_id, status, next_attempt_at, created_at)
@@ -116,9 +161,18 @@ export async function accept(
   ]);
 
   const original = duplicate?.results[0];
-  if (original) return { status: 200, body: { id: original.id, duplicate: true } };
+  if (original)
+    return { status: 200, body: { id: original.id, duplicate: true } };
 
   // If this wake-up is lost the sweeper finds the rows within a minute.
-  waitUntil(wake(env, deliveries!.results.map((row) => row.destination_id)));
-  return { status: 202, body: { id: eventId, deliveries: deliveries!.results.length } };
+  waitUntil(
+    wake(
+      env,
+      deliveries!.results.map((row) => row.destination_id),
+    ),
+  );
+  return {
+    status: 202,
+    body: { id: eventId, deliveries: deliveries!.results.length },
+  };
 }

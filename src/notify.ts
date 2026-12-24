@@ -11,8 +11,20 @@ const TIMEOUT_MS = 5_000;
 
 /** The two kinds of message, and the incident columns that track each. */
 const KINDS = {
-  opened: { state: "alert_state", text: "alert_text", tries: "alert_attempts", next: "alert_next_at", error: "alert_error" },
-  resolved: { state: "resolve_state", text: "resolve_text", tries: "resolve_attempts", next: "resolve_next_at", error: "resolve_error" },
+  opened: {
+    state: "alert_state",
+    text: "alert_text",
+    tries: "alert_attempts",
+    next: "alert_next_at",
+    error: "alert_error",
+  },
+  resolved: {
+    state: "resolve_state",
+    text: "resolve_text",
+    tries: "resolve_attempts",
+    next: "resolve_next_at",
+    error: "resolve_error",
+  },
 } as const;
 type Kind = keyof typeof KINDS;
 
@@ -78,11 +90,19 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
      FROM deliveries WHERE incident_id = ?1 AND replay_of IS NULL`,
   )
     .bind(due.id)
-    .first<{ affected: number; held: number | null; oldest: number | null; last: string | null }>())!;
+    .first<{
+      affected: number;
+      held: number | null;
+      oldest: number | null;
+      last: string | null;
+    }>())!;
   const { affected, held, oldest, last } = facts;
 
   if (kind === "resolved") {
-    const all = affected === 1 ? "The 1 event affected is" : `All ${events(affected)} affected are`;
+    const all =
+      affected === 1
+        ? "The 1 event affected is"
+        : `All ${events(affected)} affected are`;
     return `Latch: ${due.name} is receiving again. ${all} delivered. Nothing to do.`;
   }
 
@@ -94,7 +114,11 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
     );
   }
   const how =
-    outcome === "http_error" ? `has answered ${status}` : outcome === "timeout" ? "has not answered" : "has been unreachable";
+    outcome === "http_error"
+      ? `has answered ${status}`
+      : outcome === "timeout"
+        ? "has not answered"
+        : "has been unreachable";
   const one = affected === 1;
   const keeping =
     held && oldest !== null
@@ -108,17 +132,21 @@ async function post(env: Env, kind: Kind, due: Due, text: string, now: number) {
   let error: string | null = null;
   let retryAfterMs = 30_000 * 2 ** due.tries;
   try {
-    const response = await fetch(env.ALERT_WEBHOOK_URL || `${env.SINK_URL}/receive?mode=ok`, {
-      method: "POST",
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
+    const response = await fetch(
+      env.ALERT_WEBHOOK_URL || `${env.SINK_URL}/receive?mode=ok`,
+      {
+        method: "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      },
+    );
     await response.body?.cancel();
     if (!response.ok) {
       error = `http_${response.status}`;
-      retryAfterMs = Number(response.headers.get("retry-after")) * 1000 || retryAfterMs;
+      retryAfterMs =
+        Number(response.headers.get("retry-after")) * 1000 || retryAfterMs;
     }
   } catch (cause) {
     error = cause instanceof Error ? cause.name : "UnknownError";
@@ -132,6 +160,15 @@ async function post(env: Env, kind: Kind, due: Due, text: string, now: number) {
        resolve_sent_at = CASE WHEN ?8 THEN ?6 ELSE resolve_sent_at END
      WHERE id = ?7`,
   )
-    .bind(state, text, error, now + retryAfterMs, kind === "opened" && !error ? 1 : 0, now, due.id, kind === "resolved" && !error ? 1 : 0)
+    .bind(
+      state,
+      text,
+      error,
+      now + retryAfterMs,
+      kind === "opened" && !error ? 1 : 0,
+      now,
+      due.id,
+      kind === "resolved" && !error ? 1 : 0,
+    )
     .run();
 }

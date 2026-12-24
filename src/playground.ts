@@ -12,30 +12,56 @@ import { utcDay } from "./retry";
 export const SAMPLE_PROVIDERS = ["stripe", "shopify", "github"] as const;
 export type SampleProvider = (typeof SAMPLE_PROVIDERS)[number];
 
-const PEOPLE = ["priya.nair", "arjun.mehta", "sam.dsouza", "lee.wong", "fatima.sheikh", "meera.krishnan", "kiran.rao", "noor.haddad"];
-const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
+const PEOPLE = [
+  "priya.nair",
+  "arjun.mehta",
+  "sam.dsouza",
+  "lee.wong",
+  "fatima.sheikh",
+  "meera.krishnan",
+  "kiran.rao",
+  "noor.haddad",
+];
+const pick = <T>(list: readonly T[]) =>
+  list[Math.floor(Math.random() * list.length)]!;
 
 async function sample(provider: SampleProvider, secret: string, now: number) {
   const id = crypto.randomUUID().slice(0, 12);
   const person = pick(PEOPLE);
   const email = `${person}@example.com`;
   const amount = 100 * (199 + Math.floor(Math.random() * 4000));
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
 
   if (provider === "stripe") {
     const type = "payment_intent.succeeded";
     const body = JSON.stringify({
       id: `evt_sample_${id}`,
       type,
-      data: { object: { object: "payment_intent", customer: `cus_${person.replace(".", "_")}`, customer_email: email, amount, currency: "inr" } },
+      data: {
+        object: {
+          object: "payment_intent",
+          customer: `cus_${person.replace(".", "_")}`,
+          customer_email: email,
+          amount,
+          currency: "inr",
+        },
+      },
     });
     const at = Math.floor(now / 1000);
-    headers["stripe-signature"] = `t=${at},v1=${await hmac(secret, `${at}.${body}`, "hex")}`;
+    headers["stripe-signature"] =
+      `t=${at},v1=${await hmac(secret, `${at}.${body}`, "hex")}`;
     return { type, about: email, headers, body };
   }
   if (provider === "shopify") {
     const type = "orders/paid";
-    const body = JSON.stringify({ id, email, customer: { id: person, email }, total_price: (amount / 100).toFixed(2) });
+    const body = JSON.stringify({
+      id,
+      email,
+      customer: { id: person, email },
+      total_price: (amount / 100).toFixed(2),
+    });
     Object.assign(headers, {
       "x-shopify-topic": type,
       "x-shopify-webhook-id": `wh_sample_${id}`,
@@ -45,7 +71,11 @@ async function sample(provider: SampleProvider, secret: string, now: number) {
   }
   const type = "push";
   const repository = "example-store/shop";
-  const body = JSON.stringify({ ref: "refs/heads/main", repository: { full_name: repository }, head_commit: { message: "Fix the checkout total" } });
+  const body = JSON.stringify({
+    ref: "refs/heads/main",
+    repository: { full_name: repository },
+    head_commit: { message: "Fix the checkout total" },
+  });
   Object.assign(headers, {
     "x-github-event": type,
     "x-github-delivery": `gh_sample_${id}`,
@@ -74,7 +104,10 @@ async function takeSample(db: D1Database, cap: number, now: number) {
 
 function usedUp(env: Env, now: number) {
   const at = new Intl.DateTimeFormat("en-GB", {
-    timeZone: env.DISPLAY_TIME_ZONE || "UTC", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+    timeZone: env.DISPLAY_TIME_ZONE || "UTC",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
   }).format(resetsAt(now));
   return `Today's ${dailyCap(env)} sample events are used up. You can send more after ${at}. Real webhooks are not affected.`;
 }
@@ -90,22 +123,43 @@ export async function sendSample(
     .bind(provider satisfies Provider)
     .first<Source>();
   if (!source) return { error: `There is no ${provider} source to send from` };
-  const secret = source.secret ?? (source.secret_name ? env[source.secret_name] : null);
-  if (typeof secret !== "string" || !secret) return { error: `The ${provider} source has no signing secret` };
+  const secret =
+    source.secret ?? (source.secret_name ? env[source.secret_name] : null);
+  if (typeof secret !== "string" || !secret)
+    return { error: `The ${provider} source has no signing secret` };
 
   const now = Date.now();
-  if (!(await takeSample(env.DB, dailyCap(env), now))) return { error: usedUp(env, now), limit: true };
+  if (!(await takeSample(env.DB, dailyCap(env), now)))
+    return { error: usedUp(env, now), limit: true };
   const { type, about, headers, body } = await sample(provider, secret, now);
   // The last argument: made-up payments must never reach a real app.
-  const result = await accept(env, waitUntil, source, new Headers(headers), new TextEncoder().encode(body), now, true);
-  if (result.status !== 202) return { error: "Latch did not accept the sample" };
-  return { id: result.body.id!, provider, type, about, apps: result.body.deliveries! };
+  const result = await accept(
+    env,
+    waitUntil,
+    source,
+    new Headers(headers),
+    new TextEncoder().encode(body),
+    now,
+    true,
+  );
+  if (result.status !== 202)
+    return { error: "Latch did not accept the sample" };
+  return {
+    id: result.body.id!,
+    provider,
+    type,
+    about,
+    apps: result.body.deliveries!,
+  };
 }
 
 /** The practice apps: how each behaves, and what became of its events in the last hour. */
 export async function practice(env: Env, now = Date.now()): Promise<Practice> {
   const db = env.DB;
-  const today = await db.prepare("SELECT sent FROM playground_days WHERE day = ?").bind(utcDay(now)).first<{ sent: number }>();
+  const today = await db
+    .prepare("SELECT sent FROM playground_days WHERE day = ?")
+    .bind(utcDay(now))
+    .first<{ sent: number }>();
   const cap = dailyCap(env);
   const { results } = await db
     .prepare(
@@ -119,7 +173,14 @@ export async function practice(env: Env, now = Date.now()): Promise<Practice> {
     )
     .bind(now - 3_600_000)
     .all<Practice["apps"][number]>();
-  return { apps: results, samples: { cap, left: Math.max(0, cap - (today?.sent ?? 0)), resets_at: resetsAt(now) } };
+  return {
+    apps: results,
+    samples: {
+      cap,
+      left: Math.max(0, cap - (today?.sent ?? 0)),
+      resets_at: resetsAt(now),
+    },
+  };
 }
 
 /**
@@ -127,7 +188,11 @@ export async function practice(env: Env, now = Date.now()): Promise<Practice> {
  * clock, so the result can be seen in a minute. The clock is never changed under an app
  * that is already failing: that could give up events it is holding.
  */
-export async function behave(db: D1Database, id: string, mode: "ok" | "fail" | "slow"): Promise<boolean> {
+export async function behave(
+  db: D1Database,
+  id: string,
+  mode: "ok" | "fail" | "slow",
+): Promise<boolean> {
   const changed = await db
     .prepare(
       `UPDATE destinations SET sim_mode = ?1,

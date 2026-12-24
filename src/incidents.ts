@@ -19,7 +19,11 @@ interface State {
 const COUNTS_ON_ITS_OWN = `(replay_of IS NULL OR NOT EXISTS
   (SELECT 1 FROM deliveries r WHERE r.id = deliveries.replay_of AND r.status = 'dead'))`;
 
-export async function reconcile(env: Env, destinationId: string | null, now = Date.now()) {
+export async function reconcile(
+  env: Env,
+  destinationId: string | null,
+  now = Date.now(),
+) {
   const { results } = await env.DB.prepare(
     `SELECT x.id, x.name, x.retry_profile, x.failing_since,
        (SELECT id FROM incidents WHERE destination_id = x.id AND resolved_at IS NULL) AS open_id,
@@ -37,7 +41,8 @@ export async function reconcile(env: Env, destinationId: string | null, now = Da
 async function reconcileOne(env: Env, destination: State, now: number) {
   const { incidentAfterMs } = PROFILES[destination.retry_profile];
   const failing = destination.failing_since !== null;
-  const persistent = failing && destination.failing_since! <= now - incidentAfterMs;
+  const persistent =
+    failing && destination.failing_since! <= now - incidentAfterMs;
   let incidentId = destination.open_id;
 
   if (!incidentId) {
@@ -48,7 +53,9 @@ async function reconcileOne(env: Env, destination: State, now: number) {
     )
       .bind(crypto.randomUUID(), destination.id, now, now)
       .run();
-    const open = await env.DB.prepare("SELECT id FROM incidents WHERE destination_id = ? AND resolved_at IS NULL")
+    const open = await env.DB.prepare(
+      "SELECT id FROM incidents WHERE destination_id = ? AND resolved_at IS NULL",
+    )
       .bind(destination.id)
       .first<{ id: string }>();
     incidentId = open!.id;

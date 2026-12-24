@@ -9,9 +9,9 @@ This log was put into its current form at that last step.
 
 ## Product direction: A, triage queue (PO, 2026-12-24)
 
-| Options ([RESEARCH.md](RESEARCH.md) section 5) | PO choice |
-|---|---|
-| A. Triage queue · B. Customer ledger · C. Outage recovery | **A** |
+| Options ([RESEARCH.md](RESEARCH.md) section 5)            | PO choice |
+| --------------------------------------------------------- | --------- |
+| A. Triage queue · B. Customer ledger · C. Outage recovery | **A**     |
 
 The PO's view, which the choice rests on:
 
@@ -22,39 +22,39 @@ The PO's view, which the choice rests on:
 
 "None presented" means no alternative was put forward at the time.
 
-| # | Decision | Options | PO chose | Proposed by |
-|---|---|---|---|---|
-| D1 | Frontend | Next.js (PO's starting proposal); Vite + React | Vite + React: 10 ms CPU on Workers Free, no server rendering need | AI |
-| D2 | API router | None presented | Hono | AI |
-| D3 | System of record | Rely on the queue; D1 rows as outbox with Queues only signalling | D1 | AI |
-| D4 | Extra feature | Incident Impact View (PO's proposal); affected customers | Affected customers | AI |
-| C1 | Alerting | No alert (AI's first plan); one per failed delivery (rejected in the request); one per incident | One per incident | PO |
-| C2 | Home screen | Separate overview and incidents; one "what needs you" screen | One screen | PO |
-| C3 | UI time and process | 2.5 h, no visual step (AI); 3 visual directions then at least 3.5 h | 3 directions, 3.5 h | PO |
-| C4 | Customer matching | Undefined (AI's first plan); exact email across providers, "Unidentified" bucket, repositories separate | Accepted as written | PO asked, AI defined |
-| C5 | Missed events | Nothing (AI's first plan); recovery guide per source | Recovery guide | PO asked, AI defined |
-| C6 | Ordering | Unstated (AI's first plan); no guarantee | No guarantee | PO asked, AI defined |
-| R1 | Per-destination in-flight cap | Cut to save time (AI); keep and test | Keep | PO |
-| R2 | Incident trigger | 3rd failed attempt (AI); dead delivery, or failing with no success for 15 min | Latter; AI set 60 s for the fast preset | PO |
-| R3 | Sources and destinations | Manage both in UI; destinations in UI, sources by command line | Latter | AI, PO confirmed |
-| R4 | Schedule | 13 h (AI suggested); hold at 12 h with cuts | 12 h | PO |
-| R5 | Destination signing secrets | Encrypt at application level; store as is for the demo | Store as is, never return after creation, list as known problem | AI, PO added conditions |
-| R6 | Alert guarantee | At most once; at least once | At least once | AI, PO accepted |
-| R7 | Source screen, retry settings, replay pacing | Build; cut | Cut: seeded sources, two presets, cap of 500 | AI |
-| R8 | The company's brief in the repo | Track it; keep it out | Untracked and removed from the unpushed commit | PO |
+| #   | Decision                                     | Options                                                                                                 | PO chose                                                          | Proposed by             |
+| --- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------- |
+| D1  | Frontend                                     | Next.js (PO's starting proposal); Vite + React                                                          | Vite + React: 10 ms CPU on Workers Free, no server rendering need | AI                      |
+| D2  | API router                                   | None presented                                                                                          | Hono                                                              | AI                      |
+| D3  | System of record                             | Rely on the queue; D1 rows as outbox with Queues only signalling                                        | D1                                                                | AI                      |
+| D4  | Extra feature                                | Incident Impact View (PO's proposal); affected customers                                                | Affected customers                                                | AI                      |
+| C1  | Alerting                                     | No alert (AI's first plan); one per failed delivery (rejected in the request); one per incident         | One per incident                                                  | PO                      |
+| C2  | Home screen                                  | Separate overview and incidents; one "what needs you" screen                                            | One screen                                                        | PO                      |
+| C3  | UI time and process                          | 2.5 h, no visual step (AI); 3 visual directions then at least 3.5 h                                     | 3 directions, 3.5 h                                               | PO                      |
+| C4  | Customer matching                            | Undefined (AI's first plan); exact email across providers, "Unidentified" bucket, repositories separate | Accepted as written                                               | PO asked, AI defined    |
+| C5  | Missed events                                | Nothing (AI's first plan); recovery guide per source                                                    | Recovery guide                                                    | PO asked, AI defined    |
+| C6  | Ordering                                     | Unstated (AI's first plan); no guarantee                                                                | No guarantee                                                      | PO asked, AI defined    |
+| R1  | Per-destination in-flight cap                | Cut to save time (AI); keep and test                                                                    | Keep                                                              | PO                      |
+| R2  | Incident trigger                             | 3rd failed attempt (AI); dead delivery, or failing with no success for 15 min                           | Latter; AI set 60 s for the fast preset                           | PO                      |
+| R3  | Sources and destinations                     | Manage both in UI; destinations in UI, sources by command line                                          | Latter                                                            | AI, PO confirmed        |
+| R4  | Schedule                                     | 13 h (AI suggested); hold at 12 h with cuts                                                             | 12 h                                                              | PO                      |
+| R5  | Destination signing secrets                  | Encrypt at application level; store as is for the demo                                                  | Store as is, never return after creation, list as known problem   | AI, PO added conditions |
+| R6  | Alert guarantee                              | At most once; at least once                                                                             | At least once                                                     | AI, PO accepted         |
+| R7  | Source screen, retry settings, replay pacing | Build; cut                                                                                              | Cut: seeded sources, two presets, cap of 500                      | AI                      |
+| R8  | The company's brief in the repo              | Track it; keep it out                                                                                   | Untracked and removed from the unpushed commit                    | PO                      |
 
 ## Where the PO overruled the AI
 
-| AI position | PO decision | Effect |
-|---|---|---|
-| First plan had no alert | Persistent failures need one (C1) | Added |
-| Separate overview and incidents screens | One "needs you" screen (C2) | Simpler and sharper |
-| 2.5 h of UI, straight to code | Visual directions first, 3.5 h (C3) | Cuts elsewhere |
-| First plan left customer matching, missed events and ordering undefined | Define all three (C4-C6) | Added sections |
-| Cut the in-flight cap | Keep it (R1) | The spike later showed isolation is a real problem |
-| Open incidents on the 3rd attempt | Wait for dead or 15 minutes (R2) | Fewer false alarms |
-| Allow 13 h | Stay at 12 (R4) | Further cuts |
-| Proceeded to build planning without research or product directions | Do both before the scaffold | This step |
+| AI position                                                             | PO decision                         | Effect                                             |
+| ----------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------- |
+| First plan had no alert                                                 | Persistent failures need one (C1)   | Added                                              |
+| Separate overview and incidents screens                                 | One "needs you" screen (C2)         | Simpler and sharper                                |
+| 2.5 h of UI, straight to code                                           | Visual directions first, 3.5 h (C3) | Cuts elsewhere                                     |
+| First plan left customer matching, missed events and ordering undefined | Define all three (C4-C6)            | Added sections                                     |
+| Cut the in-flight cap                                                   | Keep it (R1)                        | The spike later showed isolation is a real problem |
+| Open incidents on the 3rd attempt                                       | Wait for dead or 15 minutes (R2)    | Fewer false alarms                                 |
+| Allow 13 h                                                              | Stay at 12 (R4)                     | Further cuts                                       |
+| Proceeded to build planning without research or product directions      | Do both before the scaffold         | This step                                          |
 
 ## AI errors
 
@@ -67,48 +67,48 @@ The PO's view, which the choice rests on:
 
 ## Cuts accepted to pay for research and the isolation test (PO, 2026-12-24)
 
-| Cut | Hours (estimate) | PO condition |
-|---|---|---|
-| Recovery guide is a documentation page, not an in-app screen | 0.5 | Linked from the app |
-| No merging one person across Stripe and Shopify (reverses that part of C4) | 0.35 | The UI must not claim a count of unique people |
-| Bulk replay only from an incident | 0.25 | |
-| No manual incident close; destination name and preset fixed after creation | 0.15 | |
-| Events filtered by status and destination (the AI proposed status only) | 0.1 | Destination filter added by PO |
-| README and ARCHITECTURE reuse PLAN and RESEARCH text | 0.15 | See gap G7 |
+| Cut                                                                        | Hours (estimate) | PO condition                                   |
+| -------------------------------------------------------------------------- | ---------------- | ---------------------------------------------- |
+| Recovery guide is a documentation page, not an in-app screen               | 0.5              | Linked from the app                            |
+| No merging one person across Stripe and Shopify (reverses that part of C4) | 0.35             | The UI must not claim a count of unique people |
+| Bulk replay only from an incident                                          | 0.25             |                                                |
+| No manual incident close; destination name and preset fixed after creation | 0.15             |                                                |
+| Events filtered by status and destination (the AI proposed status only)    | 0.1              | Destination filter added by PO                 |
+| README and ARCHITECTURE reuse PLAN and RESEARCH text                       | 0.15             | See gap G7                                     |
 
 ## Open: gaps found when the company brief arrived
 
 The brief was added after plan revision 3 and research. None changes direction A. All are
 **undecided**; the resolutions are AI proposals.
 
-| # | Gap | Proposed resolution | Hours (guess) |
-|---|---|---|---|
-| G1 | No way to look up the complaining customer: subject filtering and payload search were both cut | Exact lookup by customer email or ID on the Events screen | 0.25 |
-| G2 | More services are coming, but a new source needs the command line, and a new provider needs code | A generic HMAC source type, added in the UI (reopens R3 and R7) | 0.6 |
-| G3 | With 1 h backoff cap, a destination back after 20 minutes can wait about 40 more | Cap at 10 min with 10 attempts; a success releases that destination's waiting retries | 0.2 |
-| G4 | Reviewers must fail a receiver and bring it back; the plan does not say where that switch lives | A behaviour switch on each simulator destination, applied when each request is sent | 0.15 |
-| G5 | The alert goes to the sink, which reviewers cannot read | Show the alert text and send status on the incident | 0.1 |
-| G6 | Not scheduled: demo video, Paxel report, PROMPTS.md, publishing the repo, hours spent | Schedule them | 1.0 |
-| G7 | PRODUCT and ARCHITECTURE must be short and in the PO's own words; the accepted docs cut assumes reuse | AI drafts answers as notes, PO writes the two pages | PO time |
-| G8 | Raw sessions must be submitted; they contain the brief's text and email addresses | Redact both when exporting | 0.2 |
-| G9 | Long payloads and hundreds of events are not named in the screen plan | Pagination and a collapsible payload view, inside the UI hours | 0 |
+| #   | Gap                                                                                                   | Proposed resolution                                                                   | Hours (guess) |
+| --- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------- |
+| G1  | No way to look up the complaining customer: subject filtering and payload search were both cut        | Exact lookup by customer email or ID on the Events screen                             | 0.25          |
+| G2  | More services are coming, but a new source needs the command line, and a new provider needs code      | A generic HMAC source type, added in the UI (reopens R3 and R7)                       | 0.6           |
+| G3  | With 1 h backoff cap, a destination back after 20 minutes can wait about 40 more                      | Cap at 10 min with 10 attempts; a success releases that destination's waiting retries | 0.2           |
+| G4  | Reviewers must fail a receiver and bring it back; the plan does not say where that switch lives       | A behaviour switch on each simulator destination, applied when each request is sent   | 0.15          |
+| G5  | The alert goes to the sink, which reviewers cannot read                                               | Show the alert text and send status on the incident                                   | 0.1           |
+| G6  | Not scheduled: demo video, Paxel report, PROMPTS.md, publishing the repo, hours spent                 | Schedule them                                                                         | 1.0           |
+| G7  | PRODUCT and ARCHITECTURE must be short and in the PO's own words; the accepted docs cut assumes reuse | AI drafts answers as notes, PO writes the two pages                                   | PO time       |
+| G8  | Raw sessions must be submitted; they contain the brief's text and email addresses                     | Redact both when exporting                                                            | 0.2           |
+| G9  | Long payloads and hundreds of events are not named in the screen plan                                 | Pagination and a collapsible payload view, inside the UI hours                        | 0             |
 
 ## Delivery design: one Durable Object per destination (PO, 2026-12-24)
 
-| Options ([ISOLATION.md](ISOLATION.md)) | Healthy p95 while another destination hangs | PO choice |
-|---|---|---|
-| (a) batch size 1 · (b) slow queue · (c) Durable Object per destination | 34-36 s · 6-20 s · 0.6-0.7 s | **c**, replacing Queues (changes D3) |
+| Options ([ISOLATION.md](ISOLATION.md))                                 | Healthy p95 while another destination hangs | PO choice                            |
+| ---------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------ |
+| (a) batch size 1 · (b) slow queue · (c) Durable Object per destination | 34-36 s · 6-20 s · 0.6-0.7 s                | **c**, replacing Queues (changes D3) |
 
 G1-G9 above are **accepted**. G7: the PO writes PRODUCT and ARCHITECTURE from AI notes.
 
 PO conditions:
 
-| # | Condition | Resolution (AI) |
-|---|---|---|
-| R9 | Two or more hanging destinations must not exhaust the daily duration allowance | Probe mode plus a daily timed-out budget; arithmetic in PLAN section 4 |
-| R10 | D1 stays the source of truth; a sweep recovers lost wake-ups and alarms; test that, a restart mid-delivery, and 100 events in 10 s deployed | Objects hold no delivery data; cron wakes destinations with due rows |
-| R11 | Exports redact secrets and personal data only; keep the brief | Replaces the redaction of the brief proposed in G8 |
-| R12 | Time check after the delivery engine; ask before cutting tests for accepted events or the alert, or home and event screen polish | |
+| #   | Condition                                                                                                                                   | Resolution (AI)                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| R9  | Two or more hanging destinations must not exhaust the daily duration allowance                                                              | Probe mode plus a daily timed-out budget; arithmetic in PLAN section 4 |
+| R10 | D1 stays the source of truth; a sweep recovers lost wake-ups and alarms; test that, a restart mid-delivery, and 100 events in 10 s deployed | Objects hold no delivery data; cron wakes destinations with due rows   |
+| R11 | Exports redact secrets and personal data only; keep the brief                                                                               | Replaces the redaction of the brief proposed in G8                     |
+| R12 | Time check after the delivery engine; ask before cutting tests for accepted events or the alert, or home and event screen polish            |                                                                        |
 
 AI design choices made while applying these, open to challenge:
 
@@ -124,8 +124,8 @@ estimated work. Not behind; no cuts proposed.
 
 ## Holding deliveries during an outage (PO, 2026-12-24)
 
-| Options | PO choice |
-|---|---|
+| Options                                                                                        | PO choice                                    |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Give up on held deliveries after 1 hour (AI) · hold 24 hours and deliver when a probe succeeds | **Hold 24 hours** (R13, PO overruled the AI) |
 
 R13 as worded covers never-attempted deliveries. The AI extended it, and says why: probes
@@ -137,8 +137,8 @@ The PO also directed that spare time goes to design, not new features.
 
 ## Visual direction (mockups in [design/](design/index.html))
 
-| Options | Ordered by | PO choice |
-|---|---|---|
+| Options                                         | Ordered by                | PO choice                        |
+| ----------------------------------------------- | ------------------------- | -------------------------------- |
 | A. Logbook · B. Triage desk · C. Who is waiting | time · problem · customer | **A, with a three-line summary** |
 
 PO conditions, carried over from the choice of product direction:
@@ -175,6 +175,7 @@ The summary was the AI's proposed fix for A's weakness on a phone.
 **New direction: the PO's two sketches (phone and laptop), made in a separate Claude chat**, not in this coding session. A headline naming the most serious problem, a diagram of senders → Latch → apps, and one card per problem with the one thing to do.
 
 What the AI changed from the sketches, because they used made-up data:
+
 - The healthy Shop app was missing from the diagram; it is shown.
 - "Kept until Friday 11:34" is the oldest event's time, so it says "The oldest is kept until".
 - "Returned errors" is used only for error responses; timeouts and connection failures say so.
@@ -182,6 +183,7 @@ What the AI changed from the sketches, because they used made-up data:
 - A footer says which apps are practice apps, since "(simulator)" was removed from their names.
 
 Not changed, and worth knowing:
+
 - The sketch states the worst problem three times (headline, diagram, card). It was followed; each has its own job.
 - The arrows do not show which app gets which sender's events.
 - "Working" means the last send succeeded. Latch does not health-check apps.
@@ -210,7 +212,7 @@ Added by the AI: when nothing needs attention, apps that are retrying or have ne
 
 One screen, "Setup", for both. PO's asks: a generic signed source, unsafe app addresses blocked, secrets shown once. The AI's choices within that:
 
-- **Addresses:** https on the standard port, a public domain name, no user name or password, not Latch itself. Cloudflare already refuses fetches to private addresses ([docs](https://developers.cloudflare.com/workers/runtime-apis/fetch/)); `global_fetch_strictly_public` is *not* what does that. A public name that points somewhere private is left to the platform.
+- **Addresses:** https on the standard port, a public domain name, no user name or password, not Latch itself. Cloudflare already refuses fetches to private addresses ([docs](https://developers.cloudflare.com/workers/runtime-apis/fetch/)); `global_fetch_strictly_public` is _not_ what does that. A public name that points somewhere private is left to the platform.
 - **Sample events now go only to practice apps.** Before, samples were refused once any real app received that sender, which would have broken Try it.
 - **Limits:** 10 apps and 10 sources, for the free plan's writes.
 - **Pause and resume** are on the screen, as there is no delete.

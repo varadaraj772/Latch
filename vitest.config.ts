@@ -4,17 +4,24 @@ import { defineConfig } from "vitest/config";
 const alerts: string[] = [];
 
 // Stands in for the receiving app (mode in the query string) and for the alert channel.
-async function receiver(request: { url: string; method: string; text(): Promise<string> }): Promise<Response> {
+async function receiver(request: {
+  url: string;
+  method: string;
+  text(): Promise<string>;
+}): Promise<Response> {
   if (new URL(request.url).hostname === "alerts.test") {
     if (request.method === "GET") return Response.json(alerts);
-    if (request.url.endsWith("/broken")) return new Response("no", { status: 500 });
-    alerts.push(((JSON.parse(await request.text())) as { text: string }).text);
+    if (request.url.endsWith("/broken"))
+      return new Response("no", { status: 500 });
+    alerts.push((JSON.parse(await request.text()) as { text: string }).text);
     return new Response("ok");
   }
   const mode = new URL(request.url).searchParams.get("mode");
   const delay = mode === "hang" ? 3_000 : mode === "slow" ? 300 : 0;
   await new Promise((resolve) => setTimeout(resolve, delay));
-  return new Response(`receiver: ${mode}`, { status: mode === "fail" ? 500 : 200 });
+  return new Response(`receiver: ${mode}`, {
+    status: mode === "fail" ? 500 : 200,
+  });
 }
 
 export default defineConfig(async () => ({

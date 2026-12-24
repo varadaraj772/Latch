@@ -34,11 +34,11 @@ A wake-up can be lost without losing a delivery: the row is still in D1 and the 
 finds it within about a minute. The main Worker needs `global_fetch_strictly_public` to
 reach the sink ([spike](SPIKE.md)). Why objects and not queues: [ISOLATION.md](ISOLATION.md).
 
-| Free limit | Effect |
-|---|---|
-| [100,000 Durable Object requests/day and 13,000 GB-s/day](https://developers.cloudflare.com/durable-objects/platform/pricing/) | See "Hanging destinations" |
-| [10 ms CPU per HTTP request, 6 connections awaiting headers](https://developers.cloudflare.com/workers/platform/limits/) | Small handlers, bounded payloads |
-| [100,000 D1 rows written/day](https://developers.cloudflare.com/d1/platform/pricing/) | About 1,300 events/day at 3 destinations (section 4) |
+| Free limit                                                                                                                     | Effect                                               |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| [100,000 Durable Object requests/day and 13,000 GB-s/day](https://developers.cloudflare.com/durable-objects/platform/pricing/) | See "Hanging destinations"                           |
+| [10 ms CPU per HTTP request, 6 connections awaiting headers](https://developers.cloudflare.com/workers/platform/limits/)       | Small handlers, bounded payloads                     |
+| [100,000 D1 rows written/day](https://developers.cloudflare.com/d1/platform/pricing/)                                          | About 1,300 events/day at 3 destinations (section 4) |
 
 ## 3. Data model
 
@@ -77,16 +77,16 @@ pending --claim--> in_flight --2xx--> succeeded
 - **A success releases that destination's waiting deliveries immediately**, so recovery does not wait out a long backoff.
 - Latch signs every attempt itself, because a provider's timestamped signature can expire before a late retry.
 
-| Failure | Handling |
-|---|---|
-| Crash before commit | No 2xx; recovery depends on the provider |
-| Crash after commit, before publish | Sweeper publishes |
-| Crash during HTTP call | Lease expires, attempt marked `unknown`, retried |
-| Destination succeeds, result not recorded | **Delivered twice.** Consumers must deduplicate on `webhook-id` |
-| Duplicate ingestion | Unique constraint; 200 with the original event ID |
-| Double-clicked bulk replay | Idempotency key |
-| SSRF and loops | HTTPS only, no IP literals or URL credentials, own hostnames blocked, redirects not followed, response reads capped |
-| Oversized payload | 413 above 512 KB, recorded as a rejection |
+| Failure                                   | Handling                                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Crash before commit                       | No 2xx; recovery depends on the provider                                                                            |
+| Crash after commit, before publish        | Sweeper publishes                                                                                                   |
+| Crash during HTTP call                    | Lease expires, attempt marked `unknown`, retried                                                                    |
+| Destination succeeds, result not recorded | **Delivered twice.** Consumers must deduplicate on `webhook-id`                                                     |
+| Duplicate ingestion                       | Unique constraint; 200 with the original event ID                                                                   |
+| Double-clicked bulk replay                | Idempotency key                                                                                                     |
+| SSRF and loops                            | HTTPS only, no IP literals or URL credentials, own hostnames blocked, redirects not followed, response reads capped |
+| Oversized payload                         | 413 above 512 KB, recorded as a rejection                                                                           |
 
 ### Destination isolation
 
@@ -109,12 +109,12 @@ A delivery is marked dead for using up its attempts only if they failed while th
 destination was otherwise working. A single bad event with no other traffic looks the
 same as an outage, so it is held for the full 24 hours; the incident opens at 15 minutes.
 
-| Per hanging destination, per day | GB-s |
-|---|---|
-| Entering probe mode: 3 requests that overlap for 10 s | 1.3 |
-| Probes: at most 288 + 5 ramp-up, 10 s each | 375 |
-| **Total** | **about 377** (2.9% of the allowance) |
-| Same, if each probe is billed for 10 extra idle seconds | about 750 (5.8%) |
+| Per hanging destination, per day                        | GB-s                                  |
+| ------------------------------------------------------- | ------------------------------------- |
+| Entering probe mode: 3 requests that overlap for 10 s   | 1.3                                   |
+| Probes: at most 288 + 5 ramp-up, 10 s each              | 375                                   |
+| **Total**                                               | **about 377** (2.9% of the allowance) |
+| Same, if each probe is billed for 10 extra idle seconds | about 750 (5.8%)                      |
 
 Two hanging destinations use about 6%, and about 17 could hang all day in the worst case.
 
@@ -129,10 +129,10 @@ is computed from documentation, not measured.
 
 ### What holding costs (measured with 1,000 deliveries held)
 
-| Operation | D1 rows read | D1 rows written | Per dead destination per day |
-|---|---|---|---|
-| One probe | 24 | 14 | about 293 probes: 7,000 read, 4,100 written (4% of 100,000) |
-| One sweep, per minute | 5 (test database) | 0 | under 10,000 read (under 0.2% of 5,000,000) |
+| Operation             | D1 rows read      | D1 rows written | Per dead destination per day                                |
+| --------------------- | ----------------- | --------------- | ----------------------------------------------------------- |
+| One probe             | 24                | 14              | about 293 probes: 7,000 read, 4,100 written (4% of 100,000) |
+| One sweep, per minute | 5 (test database) | 0               | under 10,000 read (under 0.2% of 5,000,000)                 |
 
 The cost does not grow with the number held. Holding adds nothing beyond the rows already
 stored: at most 512 KB per event, against a 500 MB database. Recovery then costs one
@@ -191,11 +191,11 @@ provider API.
 The signal Latch has is signature or size rejections. It cannot detect its own
 downtime; an external uptime monitor on `/healthz` is the recommended check.
 
-| Provider | What Riya can do | Limit |
-|---|---|---|
-| Stripe | [List events](https://docs.stripe.com/webhooks/process-undelivered-events) with `delivery_success=false` and a `created` range, then `stripe events resend <id> --webhook-endpoint=<we_id>` | API lists 30 days; Dashboard resend 15 days |
-| GitHub | Webhook settings > Recent deliveries > Redeliver, or the [deliveries API](https://docs.github.com/en/rest/repos/webhooks) | [Past 3 days only](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks); not automatic |
-| Shopify | Check [Dev Dashboard logs](https://shopify.dev/docs/apps/build/webhooks/troubleshoot), recreate removed subscriptions, then [reconcile](https://shopify.dev/docs/apps/build/webhooks) by querying objects with `updated_at` | Logs 7 days. No redelivery option found in the docs read. Reconciled data does not pass through Latch |
+| Provider | What Riya can do                                                                                                                                                                                                            | Limit                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Stripe   | [List events](https://docs.stripe.com/webhooks/process-undelivered-events) with `delivery_success=false` and a `created` range, then `stripe events resend <id> --webhook-endpoint=<we_id>`                                 | API lists 30 days; Dashboard resend 15 days                                                                                       |
+| GitHub   | Webhook settings > Recent deliveries > Redeliver, or the [deliveries API](https://docs.github.com/en/rest/repos/webhooks)                                                                                                   | [Past 3 days only](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks); not automatic |
+| Shopify  | Check [Dev Dashboard logs](https://shopify.dev/docs/apps/build/webhooks/troubleshoot), recreate removed subscriptions, then [reconcile](https://shopify.dev/docs/apps/build/webhooks) by querying objects with `updated_at` | Logs 7 days. No redelivery option found in the docs read. Reconciled data does not pass through Latch                             |
 
 Resent Stripe and GitHub events keep their IDs, so Latch deduplicates them and
 resending too many is safe. To redeliver an event Latch already accepted, use replay.
@@ -207,12 +207,12 @@ The steps have not been run against live provider accounts.
 Each event gets a **subject**: `customer`, `repository` or none. Subjects are grouped
 within one source only.
 
-| Case | Rule |
-|---|---|
-| Stripe or Shopify with a customer ID | Key is (source, ID) |
-| Email but no ID (guest checkout) | Key is (source, normalised email) |
-| Neither | "Unidentified": counted and listed by event, never dropped |
-| GitHub | The repository is the subject, never counted as a customer |
+| Case                                 | Rule                                                       |
+| ------------------------------------ | ---------------------------------------------------------- |
+| Stripe or Shopify with a customer ID | Key is (source, ID)                                        |
+| Email but no ID (guest checkout)     | Key is (source, normalised email)                          |
+| Neither                              | "Unidentified": counted and listed by event, never dropped |
+| GitHub                               | The repository is the subject, never counted as a customer |
 
 **The UI never claims a number of unique people.** It counts records per source, for
 example "7 Stripe customer records, 3 Shopify, 2 events with no customer identified".
@@ -255,20 +255,20 @@ visible focus; dialogs trap and restore focus; each screen has loading, empty an
 Original estimate 12.0 h. Approved additions (G1-G9 in DECISIONS.md) add about 2.5 h of
 estimate, to be checked against real time **after the delivery engine**.
 
-| # | Step | Hours (estimate) |
-|---|---|---|
-| 1 | Spike, research, isolation experiment (done) | 2.0 |
-| 2 | Scaffold, schema, test harness | 0.75 |
-| 3 | Ingestion, four verifiers, dedup, fan-out, subjects | 1.45 |
-| 4 | Delivery engine: objects, claim, backoff, probe mode, sweeper; deployed tests | 2.25 |
-| | **Time check:** about 1.25 h of wall clock used through step 4, against 6.45 h estimated | |
-| 6 | Incidents and alert | 1.05 |
-| 7 | Replay and customer lookup | 0.95 |
-| 9 | Three visual directions, choose one | 0.5 |
-| 10 | UI, including phone, keyboard, loading and empty states | 3.5 |
-| 11 | Security checks and access key | 0.5 |
-| 12 | Deploy and verify | 0.5 |
-| 13 | README, PRODUCT, ARCHITECTURE, AI export, video, Paxel | 1.95 |
+| #   | Step                                                                                     | Hours (estimate) |
+| --- | ---------------------------------------------------------------------------------------- | ---------------- |
+| 1   | Spike, research, isolation experiment (done)                                             | 2.0              |
+| 2   | Scaffold, schema, test harness                                                           | 0.75             |
+| 3   | Ingestion, four verifiers, dedup, fan-out, subjects                                      | 1.45             |
+| 4   | Delivery engine: objects, claim, backoff, probe mode, sweeper; deployed tests            | 2.25             |
+|     | **Time check:** about 1.25 h of wall clock used through step 4, against 6.45 h estimated |                  |
+| 6   | Incidents and alert                                                                      | 1.05             |
+| 7   | Replay and customer lookup                                                               | 0.95             |
+| 9   | Three visual directions, choose one                                                      | 0.5              |
+| 10  | UI, including phone, keyboard, loading and empty states                                  | 3.5              |
+| 11  | Security checks and access key                                                           | 0.5              |
+| 12  | Deploy and verify                                                                        | 0.5              |
+| 13  | README, PRODUCT, ARCHITECTURE, AI export, video, Paxel                                   | 1.95             |
 
 **Do not cut without asking:** tests for accepted events and the alert, and UI polish on
 the home and event screens.
@@ -290,13 +290,13 @@ text stays.
 
 ## 11. Comparable products
 
-| Product | Relevant behaviour |
-|---|---|
-| [Hookdeck](https://hookdeck.com/docs) | Closest match: inbound, issues, bulk retry, mock destinations; free 10k events/month, 3-day retention |
-| [Svix](https://docs.svix.com/retries) | 8 attempts over about a day; disables failing endpoints; recover and replay-missing |
-| [Convoy](https://getconvoy.io/docs) | Inbound and outbound; idempotency keys; self-hosted option |
-| [Inngest](https://www.inngest.com/pricing) | Durable execution, a different category |
-| [Cloudflare Queues](https://developers.cloudflare.com/queues/reference/delivery-guarantees/) | At-least-once building block; no replay UI found |
+| Product                                                                                      | Relevant behaviour                                                                                    |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [Hookdeck](https://hookdeck.com/docs)                                                        | Closest match: inbound, issues, bulk retry, mock destinations; free 10k events/month, 3-day retention |
+| [Svix](https://docs.svix.com/retries)                                                        | 8 attempts over about a day; disables failing endpoints; recover and replay-missing                   |
+| [Convoy](https://getconvoy.io/docs)                                                          | Inbound and outbound; idempotency keys; self-hosted option                                            |
+| [Inngest](https://www.inngest.com/pricing)                                                   | Durable execution, a different category                                                               |
+| [Cloudflare Queues](https://developers.cloudflare.com/queues/reference/delivery-guarantees/) | At-least-once building block; no replay UI found                                                      |
 
 Latch does not try to match Hookdeck's breadth. Its angle: who was affected, what
 recovered, and what needs you.

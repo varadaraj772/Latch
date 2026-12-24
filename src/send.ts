@@ -23,7 +23,9 @@ const SNIPPET_BYTES = 2048;
 
 async function snippetOf(response: Response): Promise<string> {
   // Workers types the body as a stream of `any`; a response body is always bytes.
-  const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader();
+  const reader = (
+    response.body as ReadableStream<Uint8Array> | null
+  )?.getReader();
   if (!reader) return "";
   const decoder = new TextDecoder();
   let text = "";
@@ -38,9 +40,17 @@ async function snippetOf(response: Response): Promise<string> {
   return text.slice(0, SNIPPET_BYTES);
 }
 
-export async function send(out: Outgoing, timeoutMs: number, now = Date.now()): Promise<Sent> {
+export async function send(
+  out: Outgoing,
+  timeoutMs: number,
+  now = Date.now(),
+): Promise<Sent> {
   const timestamp = Math.floor(now / 1000);
-  const signature = await hmac(out.signingSecret, `${out.deliveryId}.${timestamp}.${out.body}`, "base64");
+  const signature = await hmac(
+    out.signingSecret,
+    `${out.deliveryId}.${timestamp}.${out.body}`,
+    "base64",
+  );
   let status: number | null = null;
   try {
     const response = await fetch(out.url, {
@@ -62,13 +72,20 @@ export async function send(out: Outgoing, timeoutMs: number, now = Date.now()): 
     const snippet = await snippetOf(response);
     return response.ok
       ? { outcome: "succeeded", status, error: null, snippet }
-      : { outcome: "http_error", status, error: `The destination answered ${status}`, snippet };
+      : {
+          outcome: "http_error",
+          status,
+          error: `The destination answered ${status}`,
+          snippet,
+        };
   } catch (cause) {
     const timedOut = cause instanceof Error && cause.name === "TimeoutError";
     return {
       outcome: timedOut ? "timeout" : "network_error",
       status,
-      error: timedOut ? `No answer within ${timeoutMs / 1000} s` : String(cause).slice(0, 300),
+      error: timedOut
+        ? `No answer within ${timeoutMs / 1000} s`
+        : String(cause).slice(0, 300),
       snippet: null,
     };
   }
