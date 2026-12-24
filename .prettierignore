@@ -1,0 +1,10 @@
+# Generated
+dist/
+.wrangler/
+worker-configuration.d.ts
+pnpm-lock.yaml
+# Exported AI sessions are evidence: keep them byte for byte
+ai/sessions/
+# Private, never committed
+ASSIGNMENT.md
+.local/
