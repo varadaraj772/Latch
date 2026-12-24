@@ -48,7 +48,8 @@ export function EventScreen({ id, onDenied }: { id: string; onDenied: () => void
     : missing.length === 0 ? "Every app has this event" : `${missing.join(" and ")} ${missing.length === 1 ? "does" : "do"} not have this event`;
   // Nothing has gone wrong yet: it is simply still on its way.
   const onItsWay = missing.length > 0 && latest.every((d) => received.has(d.destination_id)
-    || ((d.status === "pending" || d.status === "in_flight") && d.attempt_count === 0 && !d.paused && !d.failing_since));
+    // A send that is under way has already been counted as a try.
+    || (!d.paused && !d.failing_since && ((d.status === "pending" && d.attempt_count === 0) || (d.status === "in_flight" && d.attempt_count === 1))));
   const app = (deliveryId: string) => deliveries.find((d) => d.id === deliveryId)?.destination_name ?? "The app";
   const size = new Blob([event.body]).size;
 
