@@ -65,7 +65,7 @@ export async function home(db: D1Database, now = Date.now()) {
        WHERE i.resolved_at IS NULL GROUP BY i.id ORDER BY i.opened_at`,
     ),
     db.prepare(
-      `SELECT x.id, x.name, x.paused, x.failing_since,
+      `SELECT x.id, x.name, x.kind, x.paused, x.failing_since,
          (SELECT COUNT(*) FROM deliveries WHERE destination_id = x.id AND status = 'pending'
           AND (x.paused = 1 OR x.failing_since IS NOT NULL)) AS waiting,
          (SELECT completed_at FROM deliveries WHERE destination_id = x.id AND status = 'succeeded'
@@ -78,7 +78,7 @@ export async function home(db: D1Database, now = Date.now()) {
        WHERE r.minute >= ? GROUP BY s.id, r.reason`,
     ).bind(now - 24 * 3_600_000),
     db.prepare(
-      `SELECT name, (SELECT MAX(received_at) FROM events WHERE source_id = sources.id) AS last_event_at
+      `SELECT name, provider, (SELECT MAX(received_at) FROM events WHERE source_id = sources.id) AS last_event_at
        FROM sources ORDER BY name`,
     ),
   ]);
@@ -92,7 +92,8 @@ export async function home(db: D1Database, now = Date.now()) {
              COUNT(DISTINCT CASE WHEN e.subject_kind IS NULL THEN e.id END) AS unidentified,
              COUNT(DISTINCT CASE WHEN e.subject_kind = 'repository' THEN e.subject_id END) AS repositories
            FROM deliveries d JOIN events e ON e.id = d.event_id JOIN sources s ON s.id = e.source_id
-           WHERE d.incident_id = ? AND d.replay_of IS NULL GROUP BY s.id ORDER BY s.name`,
+           WHERE d.incident_id = ? AND d.replay_of IS NULL AND d.status <> 'succeeded' AND d.recovered_at IS NULL
+           GROUP BY s.id ORDER BY s.name`,
         ).bind(row.id),
         db.prepare(
           `SELECT s.name AS source, e.subject_kind AS kind, COALESCE(e.subject_email, e.subject_id) AS who,
@@ -100,7 +101,7 @@ export async function home(db: D1Database, now = Date.now()) {
            FROM deliveries d JOIN events e ON e.id = d.event_id JOIN sources s ON s.id = e.source_id
            WHERE d.incident_id = ? AND d.replay_of IS NULL AND e.subject_kind = 'customer'
              AND d.status <> 'succeeded' AND d.recovered_at IS NULL
-           GROUP BY s.id, COALESCE(e.subject_id, e.subject_email) ORDER BY first LIMIT 3`,
+           GROUP BY s.id, COALESCE(e.subject_id, e.subject_email) ORDER BY first LIMIT 2`,
         ).bind(row.id),
       ]);
       const [outcome, status, ...body] = String(row.last_failure ?? "").split(":");

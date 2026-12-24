@@ -11,8 +11,8 @@ const sources = ["stripe", "shopify", "github"].map((provider) => ({
   secret: random(),
 }));
 const destinations = [
-  ["dst-shop-app", "Shop app (simulator)"],
-  ["dst-fulfilment", "Fulfilment app (simulator)"],
+  ["dst-shop-app", "Shop app"],
+  ["dst-fulfilment", "Fulfilment app"],
 ];
 const now = Date.now();
 

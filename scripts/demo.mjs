@@ -50,9 +50,11 @@ const order = (topic, id, email) =>
   send("shopify", topic, { webhook_id: `wh_demo_${run}_${++n}`, id: 9000 + n, email, customer: { id, email }, total_price: "1499.00" });
 
 if (command === "down") {
-  sql(`UPDATE destinations SET sim_mode = 'fail', retry_profile = 'standard' WHERE id = 'dst-fulfilment';
+  sql(`UPDATE destinations SET name = 'Shop app' WHERE id = 'dst-shop-app';
+    UPDATE destinations SET name = 'Analytics app' WHERE id = 'dst-analytics';
+    UPDATE destinations SET name = 'Fulfilment app', sim_mode = 'fail', retry_profile = 'standard' WHERE id = 'dst-fulfilment';
     INSERT OR IGNORE INTO destinations (id, name, url, kind, signing_secret, paused, created_at)
-      VALUES ('dst-analytics', 'Analytics app (simulator)', '', 'simulator', '${randomBytes(24).toString("hex")}', 1, ${Date.now()});
+      VALUES ('dst-analytics', 'Analytics app', '', 'simulator', '${randomBytes(24).toString("hex")}', 1, ${Date.now()});
     UPDATE destinations SET paused = 1 WHERE id = 'dst-analytics';
     INSERT OR IGNORE INTO routes (source_id, destination_id) VALUES ('src-shopify', 'dst-analytics');`);
   await payment("payment_intent.succeeded", "cus_priya", "priya.nair@example.com", 249900);

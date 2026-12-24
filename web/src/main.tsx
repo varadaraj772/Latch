@@ -1,9 +1,18 @@
-import { StrictMode, useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  StrictMode,
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { api, forgetKey, saveKey, savedKey, takeKeyFromLink } from "./api";
 import { EventScreen } from "./EventScreen";
 import { HomeScreen } from "./Home";
 import { Link } from "./ui";
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-sans/latin-700.css";
 import "./styles.css";
 
 takeKeyFromLink();
@@ -27,15 +36,30 @@ function SignIn({ onDone }: { onDone: () => void }) {
     }
   };
   return (
-    <main>
+    <main className="signin">
       <h1>Latch</h1>
-      <p className="lede">Enter the access key to see events and incidents.</p>
-      <form className="lookup" onSubmit={submit}>
-        <label htmlFor="key" className="sr-only">Access key</label>
-        <input id="key" type="password" autoComplete="current-password" placeholder="Access key" value={key} onChange={(e) => setKey(e.target.value)} />
-        <button className="primary" disabled={busy || !key.trim()}>{busy ? "Checking…" : "Open"}</button>
+      <p>Enter the access key to see your events.</p>
+      <form onSubmit={submit}>
+        <label htmlFor="key" className="sr-only">
+          Access key
+        </label>
+        <input
+          id="key"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Access key"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
+        <button className="button primary" disabled={busy || !key.trim()}>
+          {busy ? "Checking…" : "Open"}
+        </button>
       </form>
-      {error && <p className="bad" role="alert">{error}</p>}
+      {error && (
+        <p className="red" role="alert">
+          {error}
+        </p>
+      )}
     </main>
   );
 }
@@ -50,7 +74,9 @@ function App() {
   }, []);
   // Move focus to the new page's heading, so keyboard and screen-reader users follow along.
   useEffect(() => {
-    document.querySelector<HTMLElement>("h1[tabindex]")?.focus({ preventScroll: true });
+    document
+      .querySelector<HTMLElement>("h1[tabindex]")
+      ?.focus({ preventScroll: true });
   }, [url]);
 
   const signOut = useCallback(() => {
@@ -62,18 +88,34 @@ function App() {
   const { pathname, searchParams } = new URL(url, location.origin);
   const eventId = pathname.match(/^\/events\/([^/]+)$/)?.[1];
   return (
-    <>
+    <div className="page">
       <header>
-        <Link to="/" className="brand">Latch</Link>
+        <Link to="/" className="brand">
+          Latch
+        </Link>
         <a href="/recovery.html">Recovery guide</a>
-        <button className="link" onClick={signOut}>Sign out</button>
-      </header>
+        </header>
       <main>
-        {eventId ? <EventScreen id={eventId} onDenied={signOut} />
-          : <HomeScreen term={searchParams.get("customer") ?? ""} onDenied={signOut} />}
+        {eventId ? (
+          <EventScreen id={eventId} onDenied={signOut} />
+        ) : (
+          <HomeScreen
+            term={searchParams.get("customer") ?? ""}
+            onDenied={signOut}
+          />
+        )}
       </main>
-    </>
+      <footer>
+        <button className="note-link" onClick={signOut}>
+          Sign out
+        </button>
+      </footer>
+    </div>
   );
 }
 
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

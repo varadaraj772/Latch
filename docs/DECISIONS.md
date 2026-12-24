@@ -167,3 +167,24 @@ The summary was the AI's proposed fix for A's weakness on a phone.
 - **The page is public, the data is not.** The built app is static; every `/api` call needs the access key. A link ending in `#key=…` signs a phone in; the fragment is not sent to the server and is removed from the address bar.
 - **Lookup results show on the home screen** until the events list screen exists.
 - **AI error:** commit 9bafbec was made while one test was failing, because the commit command did not depend on the test result. The test's URL was wrong, not the code; fixed in 9578509. Commits now run only after typecheck and tests pass.
+
+## First UI rejected; second direction (2026-12-24)
+
+**PO rejected the first UI** (direction A, the logbook, built in b3cb3c8). Reasons, in the PO's words: "it repeats each problem, shows raw JSON and uses internal words I couldn't understand." This overrules the AI's build, and replaces the earlier choice of direction A.
+
+**New direction: the PO's two sketches (phone and laptop), made in a separate Claude chat**, not in this coding session. A headline naming the most serious problem, a diagram of senders → Latch → apps, and one card per problem with the one thing to do.
+
+What the AI changed from the sketches, because they used made-up data:
+- The healthy Shop app was missing from the diagram; it is shown.
+- "Kept until Friday 11:34" is the oldest event's time, so it says "The oldest is kept until".
+- "Returned errors" is used only for error responses; timeouts and connection failures say so.
+- Refused requests are counted over the last 24 hours, and the card says so.
+- A footer says which apps are practice apps, since "(simulator)" was removed from their names.
+
+Not changed, and worth knowing:
+- The sketch states the worst problem three times (headline, diagram, card). It was followed; each has its own job.
+- The arrows do not show which app gets which sender's events.
+- "Working" means the last send succeeded. Latch does not health-check apps.
+- "2 Stripe requests" means two requests to the Stripe address with a bad signature. Latch cannot prove Stripe sent them.
+
+Also: the earlier "plain CSS, mockup A" note still holds for plain CSS; the look is now IBM Plex Sans (self-hosted) on grey with white panels, not the forest-green logbook.

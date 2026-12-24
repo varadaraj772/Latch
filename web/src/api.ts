@@ -58,6 +58,7 @@ export interface Problem {
 export interface Destination {
   id: string;
   name: string;
+  kind: "http" | "simulator";
   paused: number;
   failing_since: number | null;
   waiting: number;
@@ -71,7 +72,7 @@ export interface Home {
   paused: Destination[];
   destinations: Destination[];
   rejections: { source: string; reason: string; count: number; latest: number }[];
-  sources: { name: string; last_event_at: number | null }[];
+  sources: { name: string; provider: string; last_event_at: number | null }[];
   events_last_day: number | null;
 }
 

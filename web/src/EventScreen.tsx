@@ -1,23 +1,28 @@
-/** One event: what arrived, where it went, and what came back each time. */
+/** One event: whether each app has it, what happened on every try, and what arrived. */
 import type { Attempt, Delivery, EventDetail } from "./api";
 import { Failed, Link, Loading, ReplayButton, count, time, useResource } from "./ui";
+import { Icon, Status, sourceName, type IconName, type Tone } from "./words";
 
-function state(d: Delivery): { text: string; tone: "" | "bad" | "warn" } {
-  if (d.status === "succeeded") return { text: `Delivered ${time(d.completed_at!)}`, tone: "" };
-  if (d.status === "in_flight") return { text: "Sending now", tone: "" };
+function standing(d: Delivery, received: boolean): { icon: IconName; tone: Tone; text: string } {
+  if (d.status === "succeeded") return { icon: "working", tone: "green", text: `Sent ${time(d.completed_at!)}` };
+  if (received) return { icon: "working", tone: "green", text: d.status === "dead" ? "It has it. A later send failed" : "It has it. Sending again" };
   if (d.status === "dead") {
-    if (d.recovered_at) return { text: `Delivered by replay ${time(d.recovered_at)}`, tone: "" };
-    return { text: d.dead_reason === "held_too_long" ? "Not delivered. Held too long" : "Not delivered. Retries used up", tone: "warn" };
+    return { icon: "failing", tone: "red", text: d.dead_reason === "held_too_long" ? "Not sent. It waited too long" : "Not sent. Latch stopped trying" };
   }
-  if (d.paused) return { text: "Waiting: app is paused", tone: "warn" };
-  if (d.failing_since) return { text: "Held until the app recovers", tone: "bad" };
-  return { text: `Next try ${time(d.next_attempt_at)}`, tone: "" };
+  if (d.paused) return { icon: "paused", tone: "amber", text: "Waiting: the app is paused" };
+  if (d.status === "in_flight") return { icon: "waiting", tone: "grey", text: "Sending now" };
+  if (d.failing_since) return { icon: "waiting", tone: "amber", text: "Waiting until the app works again" };
+  return { icon: "waiting", tone: "amber", text: `Trying again at ${time(d.next_attempt_at)}` };
 }
 
-const outcome = (a: Attempt) =>
-  a.outcome === null ? "Sending" : a.outcome === "succeeded" ? `Answered ${a.http_status}`
-    : a.outcome === "http_error" ? `Failed with ${a.http_status}` : a.outcome === "timeout" ? "No answer"
-    : a.outcome === "unknown" ? "Result unknown" : "Could not connect";
+function step(a: Attempt, app: string): { icon: IconName; tone: Tone; text: string } {
+  if (a.outcome === "succeeded") return { icon: "working", tone: "green", text: `${app} received it` };
+  if (a.outcome === null) return { icon: "waiting", tone: "grey", text: `Sending to ${app}` };
+  if (a.outcome === "http_error") return { icon: "failing", tone: "red", text: `${app} returned an error (code ${a.http_status})` };
+  if (a.outcome === "timeout") return { icon: "failing", tone: "red", text: `${app} did not answer in time` };
+  if (a.outcome === "unknown") return { icon: "alert", tone: "amber", text: `No result recorded for ${app}. It may have arrived` };
+  return { icon: "failing", tone: "red", text: `${app} could not be reached` };
+}
 
 function pretty(body: string) {
   try {
@@ -29,70 +34,87 @@ function pretty(body: string) {
 
 export function EventScreen({ id, onDenied }: { id: string; onDenied: () => void }) {
   const { data, error, reload } = useResource<EventDetail>(`/events/${encodeURIComponent(id)}`, 10_000, onDenied);
-  if (error && !data) return <><Failed error={error} retry={reload} /><p><Link to="/">← What needs you</Link></p></>;
-  if (!data) return <Loading label="Loading the event" />;
+  const back = <p className="back"><Link to="/">← What needs you</Link></p>;
+  if (error && !data) return <>{back}<Failed error={error} retry={reload} /></>;
+  if (!data) return <>{back}<Loading label="Loading the event" /></>;
 
   const { event, deliveries, attempts } = data;
   const who = event.subject_email ?? event.subject_id;
-  // The latest delivery to each app says where things stand now.
+  // The latest delivery to each app says where things stand now; one success means it has it.
   const latest = [...new Map(deliveries.map((d) => [d.destination_id, d])).values()];
-  // An app that has had it once has it, even while a re-send is still on its way.
   const received = new Set(deliveries.filter((d) => d.status === "succeeded").map((d) => d.destination_id));
   const missing = latest.filter((d) => !received.has(d.destination_id)).map((d) => d.destination_name);
-  const headline = deliveries.length === 0 ? "No app subscribes to this source, so it was only recorded."
-    : missing.length === 0 ? "Every app has received it." : `${missing.join(" and ")} ${missing.length === 1 ? "has" : "have"} not received it.`;
-  const app = (deliveryId: string) => deliveries.find((d) => d.id === deliveryId)?.destination_name;
+  const headline = deliveries.length === 0 ? "No app asks for these, so it was only saved"
+    : missing.length === 0 ? "Every app has this event" : `${missing.join(" and ")} ${missing.length === 1 ? "does" : "do"} not have this event`;
+  const app = (deliveryId: string) => deliveries.find((d) => d.id === deliveryId)?.destination_name ?? "The app";
   const size = new Blob([event.body]).size;
 
   return (
     <>
+      {back}
       {error && <Failed error={error} retry={reload} stale />}
-      <p className="back"><Link to="/">← What needs you</Link></p>
-      <h1 tabIndex={-1}>{headline}</h1>
-      <p className="lede mono">{event.type} · {event.source} · {time(event.received_at)}</p>
-      {who && <p>About <Link to={`/?customer=${encodeURIComponent(who)}`}>{who}</Link></p>}
+      <div className="headline">
+        <h1 tabIndex={-1}>{headline}</h1>
+        <p>
+          {event.type} from {sourceName(event.source)}, arrived {time(event.received_at)}.
+          {who && <> About <Link to={`/?customer=${encodeURIComponent(who)}`}>{who}</Link>.</>}
+        </p>
+      </div>
 
-      <h3>Where it went</h3>
-      <ul className="where">
-        {latest.map((d) => {
-          const s = state(d);
-          return (
-            <li key={d.id}>
-              <span><b>{d.destination_name}</b><small className={s.tone}>{s.text}</small></span>
-              {(d.status === "succeeded" || d.status === "dead") && (
-                <ReplayButton className="quiet" label={d.status === "dead" && !d.recovered_at ? "Replay" : "Send again"}
-                  title={`Send this event to ${d.destination_name} again?`} path={`/deliveries/${d.id}/replay`} onDone={reload} />
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {latest.length > 0 && (
+        <ul className="panel rows apps">
+          {latest.map((d) => {
+            const s = standing(d, received.has(d.destination_id));
+            return (
+              <li key={d.id}>
+                <span><b>{d.destination_name}</b><Status icon={s.icon} tone={s.tone}>{s.text}</Status></span>
+                {(d.status === "succeeded" || d.status === "dead") && (
+                  <ReplayButton className="button" label="Send again" title={`Send this event to ${d.destination_name} again?`}
+                    path={`/deliveries/${d.id}/replay`} onDone={reload} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      <h3>What happened</h3>
-      <section className="entry"><time>{time(event.received_at)}</time><div>
-        <h2>Arrived from {event.source}</h2>
-        <p className="note">Recorded before it was acknowledged{event.duplicate_count > 0 && `. The provider sent it ${count(event.duplicate_count, "more time", "more times")}`}.</p>
-      </div></section>
-      {attempts.map((a) => (
-        <section key={a.delivery_id + a.number} className={`entry ${a.outcome === "succeeded" || a.outcome === null ? "" : "bad"}`}>
-          <time>{time(a.started_at)}</time>
-          <div>
-            <h2>{app(a.delivery_id)}: {outcome(a)}</h2>
-            <p className="note">Attempt {a.number}{a.finished_at ? ` · ${a.finished_at - a.started_at} ms` : ""}</p>
-            {a.error && a.outcome !== "http_error" && <p className="note">{a.error}</p>}
-            {a.response_snippet && <pre className="said">{a.response_snippet}</pre>}
-          </div>
-        </section>
-      ))}
+      <section className="panel">
+        <h2>What happened</h2>
+        <ol className="timeline">
+          <li className="grey">
+            <Icon name="working" />
+            <div>
+              <b>Arrived from {sourceName(event.source)}</b>
+              <small>{time(event.received_at)} · saved before Latch replied{event.duplicate_count > 0 && ` · sent ${count(event.duplicate_count, "more time", "more times")} by ${sourceName(event.source)}`}</small>
+            </div>
+          </li>
+          {attempts.map((a) => {
+            const s = step(a, app(a.delivery_id));
+            const reply = [a.outcome !== "http_error" && a.error, a.response_snippet].filter(Boolean).join("\n");
+            return (
+              <li key={a.delivery_id + a.number} className={s.tone}>
+                <Icon name={s.icon} />
+                <div>
+                  <b>{s.text}</b>
+                  <small>{time(a.started_at)} · try {a.number}{a.finished_at ? ` · took ${a.finished_at - a.started_at} ms` : ""}</small>
+                  {reply && <details><summary>What came back</summary><pre>{reply}</pre></details>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
-      <details>
-        <summary>What arrived ({size < 1000 ? `${size} B` : `${(size / 1000).toFixed(1)} KB`})</summary>
-        <pre className="payload">{pretty(event.body)}</pre>
-      </details>
-      <details>
-        <summary>Headers and IDs</summary>
-        <pre className="payload">{`Latch event ${event.id}\nProvider event ${event.provider_event_id ?? "none"}\n\n`}{Object.entries(JSON.parse(event.headers_json) as Record<string, string>).map(([k, v]) => `${k}: ${v}`).join("\n")}</pre>
-      </details>
+      <section className="panel folds">
+        <details>
+          <summary>What arrived ({size < 1000 ? `${size} bytes` : `${(size / 1000).toFixed(1)} KB`})</summary>
+          <pre>{pretty(event.body)}</pre>
+        </details>
+        <details>
+          <summary>Technical details</summary>
+          <pre>{`Latch ID: ${event.id}\n${sourceName(event.source)} ID: ${event.provider_event_id ?? "none"}\n\n`}{Object.entries(JSON.parse(event.headers_json) as Record<string, string>).map(([k, v]) => `${k}: ${v}`).join("\n")}</pre>
+        </details>
+      </section>
     </>
   );
 }

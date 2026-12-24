@@ -1,5 +1,12 @@
 /** Shared pieces: routing, loading, formatting and the replay confirmation. */
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { ApiError, api } from "./api";
 
 export function navigate(path: string) {
@@ -8,18 +15,38 @@ export function navigate(path: string) {
   scrollTo(0, 0);
 }
 
-export function Link({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+export function Link({
+  to,
+  className,
+  children,
+}: {
+  to: string;
+  className?: string;
+  children: ReactNode;
+}) {
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     navigate(to);
   };
-  return <a href={to} className={className} onClick={go}>{children}</a>;
+  return (
+    <a href={to} className={className} onClick={go}>
+      {children}
+    </a>
+  );
 }
 
 /** Loads a resource, and reloads it while the page is visible. Old data stays up if a refresh fails. */
-export function useResource<T>(path: string, everyMs?: number, onDenied?: () => void) {
-  const [state, setState] = useState<{ path: string; data?: T; error?: ApiError }>({ path });
+export function useResource<T>(
+  path: string,
+  everyMs?: number,
+  onDenied?: () => void,
+) {
+  const [state, setState] = useState<{
+    path: string;
+    data?: T;
+    error?: ApiError;
+  }>({ path });
   const load = useCallback(async () => {
     try {
       const data = await api<T>(path);
@@ -27,14 +54,21 @@ export function useResource<T>(path: string, everyMs?: number, onDenied?: () => 
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.status === 401) onDenied?.();
-      setState((old) => ({ path, data: old.path === path ? old.data : undefined, error }));
+      setState((old) => ({
+        path,
+        data: old.path === path ? old.data : undefined,
+        error,
+      }));
     }
   }, [path, onDenied]);
 
   useEffect(() => {
     void load();
     if (!everyMs) return;
-    const timer = setInterval(() => document.visibilityState === "visible" && void load(), everyMs);
+    const timer = setInterval(
+      () => document.visibilityState === "visible" && void load(),
+      everyMs,
+    );
     return () => clearInterval(timer);
   }, [load, everyMs]);
 
@@ -46,16 +80,30 @@ export function Loading({ label }: { label: string }) {
   return (
     <div className="loading" role="status">
       <span className="sr-only">{label}</span>
-      <i /><i /><i />
+      <i />
+      <i />
+      <i />
     </div>
   );
 }
 
-export function Failed({ error, retry, stale }: { error: ApiError; retry: () => void; stale?: boolean }) {
+export function Failed({
+  error,
+  retry,
+  stale,
+}: {
+  error: ApiError;
+  retry: () => void;
+  stale?: boolean;
+}) {
   return (
     <div className="failed" role="alert">
-      <p>{stale ? `This may be out of date. ${error.message}` : error.message}</p>
-      <button className="quiet" onClick={retry}>Try again</button>
+      <p>
+        {stale ? `This may be out of date. ${error.message}` : error.message}
+      </p>
+      <button className="button" onClick={retry}>
+        Try again
+      </button>
     </div>
   );
 }
@@ -64,18 +112,34 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 export function time(at: number) {
   const date = new Date(at);
-  const clock = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return sameDay(date, new Date()) ? clock : `${date.toLocaleDateString("en-GB", { weekday: "short" })} ${clock}`;
+  const clock = date.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return sameDay(date, new Date())
+    ? clock
+    : `${date.toLocaleDateString("en-GB", { weekday: "short" })} ${clock}`;
 }
 
-export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
+export const count = (n: number, one: string, many = `${one}s`) =>
+  `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
 /**
  * Confirms a replay. The idempotency key is made when the dialog opens, so pressing
  * the button twice, or retrying after a dropped connection, sends once.
  */
-export function ReplayButton({ label, title, path, className = "primary", onDone }: {
-  label: string; title: string; path: string; className?: string; onDone: () => void;
+export function ReplayButton({
+  label,
+  title,
+  path,
+  className,
+  onDone,
+}: {
+  label: string;
+  title: string;
+  path: string;
+  className: string;
+  onDone: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState("");
@@ -94,7 +158,9 @@ export function ReplayButton({ label, title, path, className = "primary", onDone
       dialog.current?.close();
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The replay did not start.");
+      setError(
+        cause instanceof Error ? cause.message : "The replay did not start.",
+      );
     } finally {
       setBusy(false);
     }
@@ -102,15 +168,28 @@ export function ReplayButton({ label, title, path, className = "primary", onDone
 
   return (
     <>
-      <button className={className} onClick={open}>{label}</button>
+      <button className={className} onClick={open}>
+        {label}
+      </button>
       <dialog ref={dialog} aria-label={title}>
         <h2>{title}</h2>
-        <p>Nothing is overwritten: each send is a new delivery, and the earlier history stays.</p>
-        <p>Newer events may already have arrived. The receiving app should check the order’s current state before changing it.</p>
-        {error && <p className="bad" role="alert">{error}</p>}
+        <p>The history so far is kept.</p>
+        <p>
+          Newer events may have arrived since. Your app should check the order as it
+          is now before changing it.
+        </p>
+        {error && (
+          <p className="red" role="alert">
+            {error}
+          </p>
+        )}
         <div className="choices">
-          <button className="quiet" onClick={() => dialog.current?.close()}>Cancel</button>
-          <button className="primary" disabled={busy} onClick={confirm}>{busy ? "Sending…" : label}</button>
+          <button className="button" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={busy} onClick={confirm}>
+            {busy ? "Sending…" : label}
+          </button>
         </div>
       </dialog>
     </>
