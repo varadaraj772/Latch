@@ -69,18 +69,43 @@ describe("events list", () => {
       .bind(app, source.id)
       .run();
     const seen: string[] = [];
-    let next: string | null = "";
-    let pages = 0;
-    while (next !== null) {
-      const page: EventList = await list(
-        `destination=${app}&status=sent${next && `&before=${next}`}`,
-      );
+    const cursors = [""];
+    const pages: EventList[] = [];
+    const query = (before: string) =>
+      `destination=${app}&status=sent${before && `&before=${before}`}`;
+    for (let i = 0; i < cursors.length; i++) {
+      const page = await list(query(cursors[i]!));
+      // Where the page sits, counted by the server.
+      expect(page).toMatchObject({ total: 230, newer: seen.length });
       seen.push(...page.events.map((e) => e.id));
-      next = page.next;
-      pages++;
+      pages.push(page);
+      if (page.next) cursors.push(page.next);
     }
     expect(new Set(seen).size).toBe(230);
     expect(seen).toHaveLength(230);
-    expect(pages).toBe(5);
+    // 23 full pages, and no empty one after the last.
+    expect(pages).toHaveLength(23);
+    expect(pages.every((p) => p.events.length === 10)).toBe(true);
+
+    // Going back with a kept cursor shows the same ten.
+    const back = await list(query(cursors[11]!));
+    expect(back.events).toEqual(pages[11]!.events);
+
+    // One arriving meanwhile moves the positions, not the page.
+    await env.DB.prepare(
+      `INSERT INTO events (id, source_id, type, headers_json, body, received_at)
+       VALUES (?1 || '-new', ?2, 't', '{}', '{}', 5000)`,
+    )
+      .bind(app, source.id)
+      .run();
+    await env.DB.prepare(
+      `INSERT INTO deliveries (id, event_id, destination_id, status, next_attempt_at, created_at)
+       VALUES ('d-' || ?1 || '-new', ?1 || '-new', ?1, 'succeeded', 0, 0)`,
+    )
+      .bind(app)
+      .run();
+    const after = await list(query(cursors[11]!));
+    expect(after).toMatchObject({ total: 231, newer: 111 });
+    expect(after.events).toEqual(pages[11]!.events);
   });
 });

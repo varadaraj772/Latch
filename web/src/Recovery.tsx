@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "./ui";
+import { Circle } from "./words";
 
 interface Provider {
   id: string;
@@ -23,13 +24,13 @@ const PROVIDERS: Provider[] = [
     name: "Stripe",
     steps: [
       <>
-        <Link to="/stripe-check">Let Latch check Stripe for you</Link>: it lists
-        what it does not have and imports it. Or do it by hand:
+        <Link to="/stripe-check">Let Latch check Stripe for you</Link>. It lists
+        what is missing and imports it.
       </>,
       <>
-        Find events Stripe could not deliver: list events with{" "}
+        Or find them yourself: list events with{" "}
         <code>delivery_success=false</code> for the hours you missed. Stripe
-        keeps them 30 days.
+        keeps them for 30 days.
       </>,
       <>
         Send each one again:{" "}
@@ -120,7 +121,10 @@ function Steps({ provider }: { provider: Provider }) {
     <>
       <ol>
         {provider.steps.map((step, i) => (
-          <li key={i}>{step}</li>
+          <li key={i}>
+            <Circle tone="ink">{i + 1}</Circle>
+            <div>{step}</div>
+          </li>
         ))}
       </ol>
       {provider.docs && (
@@ -145,9 +149,9 @@ export function RecoveryScreen() {
       <div className="headline">
         <h1 tabIndex={-1}>Get missed events back</h1>
         <p>
-          Latch can send again anything it saved. For what never reached it, ask
-          the sender. These steps come from each provider’s documentation and
-          have not been tried on a live account.
+          For events that never reached Latch; anything it saved, it can send
+          again itself. Taken from each service’s documentation, not tried on a
+          live account.
         </p>
       </div>
       {phone ? (

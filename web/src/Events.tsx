@@ -6,131 +6,191 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type ReactNode,
 } from "react";
-import { ApiError, api, type EventLine, type EventList } from "./api";
-import { Failed, Link, Loading, count, navigate } from "./ui";
-import { Status, sourceName } from "./words";
+import type { EventLine, EventList } from "./api";
+import {
+  Failed,
+  Link,
+  Loading,
+  Pager,
+  count,
+  navigate,
+  time,
+  useResource,
+} from "./ui";
+import {
+  Circle,
+  sourceName,
+  typeName,
+  type IconName,
+  type Tone,
+} from "./words";
 
 const STATES = [
   { value: "", label: "Any" },
-  { value: "not_sent", label: "Not sent" },
+  { value: "not_sent", label: "Failed" },
   { value: "waiting", label: "Waiting" },
-  { value: "sent", label: "Sent" },
+  { value: "sent", label: "Delivered" },
 ];
 
-/** Where she was in the list, so coming back from an event returns there. */
-let left: { query: string; pages: number; scroll: number } | undefined;
+/** Where she was in a list, so coming back from an event returns there. */
+let left: { query: string; cursors: string[]; scroll: number } | undefined;
 
-function eventState(e: EventLine) {
+function eventState(e: EventLine): {
+  icon: IconName;
+  tone: Tone;
+  word: string;
+} {
   if (!e.deliveries)
-    return (
-      <Status icon="alert" tone="grey">
-        No app gets it
-      </Status>
-    );
+    return { icon: "alert", tone: "grey", word: "No app gets it" };
   if (!e.not_received_by)
-    return (
-      <Status icon="working" tone="green">
-        Sent
-      </Status>
-    );
-  return e.waiting ? (
-    <Status icon="waiting" tone="amber">
-      Waiting
-    </Status>
-  ) : (
-    <Status icon="failing" tone="red">
-      Not sent
-    </Status>
-  );
+    return { icon: "check", tone: "green", word: "Delivered" };
+  return e.waiting
+    ? { icon: "clock", tone: "amber", word: "Waiting" }
+    : { icon: "cross", tone: "red", word: "Failed" };
 }
 
-export function EventRow({
+/** Who or what an event is about, in the words the list shows. */
+function about(e: EventLine) {
+  if (e.subject_kind === "repository") return `${e.subject_id} repository`;
+  return e.subject_email ?? e.subject_id ?? "No email on this event";
+}
+
+function EventRow({
   event: e,
-  when,
   onOpen,
 }: {
   event: EventLine;
-  when: string;
-  onOpen?: () => void;
+  onOpen: () => void;
 }) {
   const open = (click: MouseEvent) => {
     if (click.metaKey || click.ctrlKey || click.shiftKey) return;
     click.preventDefault();
-    onOpen?.();
+    onOpen();
     // Remembered in the history entry, for the way back.
     const back = location.pathname + location.search;
     navigate(`/events/${e.id}`, { state: { back } });
   };
-  const who = e.subject_email ?? e.subject_id;
+  const { icon, tone, word } = eventState(e);
   return (
     <li>
       <a href={`/events/${e.id}`} onClick={open}>
-        <span>
-          <b>{e.type}</b>
-          <small>
-            {when} · {sourceName(e.source)}
-            {who ? ` · ${who}` : ""}
-          </small>
+        <Circle icon={icon} tone={tone} />
+        <span className="what">
+          <b>{typeName(e.type)}</b>
+          <small>{about(e)}</small>
           {e.not_received_by && (
             <small>
               {e.not_received_by.split(",").join(" and ")} does not have it
             </small>
           )}
         </span>
-        {eventState(e)}
+        <span className="when">
+          <b className={tone}>{word}</b>
+          <small>
+            {sourceName(e.source)}, {time(e.received_at)}
+          </small>
+        </span>
       </a>
     </li>
   );
 }
 
-interface Loaded {
+/**
+ * A list of events, ten to a page. Each older page is asked for by the cursor the page
+ * before it gave, and the cursors are kept, so Newer returns to the same ten.
+ */
+export function EventPages({
+  query,
+  everyMs,
+  onDenied,
+  empty,
+  onData,
+  refresh,
+}: {
   query: string;
-  events: EventLine[];
-  next: string | null;
-  apps: EventList["apps"];
-  pages: number;
-}
-
-async function fetchPages(query: string, pages: number): Promise<Loaded> {
-  const loaded: Loaded = { query, events: [], next: null, apps: [], pages: 0 };
-  do {
-    const before = loaded.next
-      ? `&before=${encodeURIComponent(loaded.next)}`
-      : "";
-    const page = await api<EventList>(`/events?${query}${before}`);
-    loaded.events.push(...page.events);
-    loaded.next = page.next;
-    loaded.apps = page.apps;
-    loaded.pages++;
-  } while (loaded.next && loaded.pages < pages);
-  return loaded;
-}
-
-const day = (at: number) => {
-  const date = new Date(at);
-  if (date.toDateString() === new Date().toDateString()) return "Today";
-  return date.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
+  everyMs?: number;
+  onDenied: () => void;
+  empty: ReactNode;
+  onData?: (data: EventList) => void;
+  /** Changing it asks for the page again. */
+  refresh?: number;
+}) {
+  const [back] = useState(() => (left?.query === query ? left : undefined));
+  const [stack, setStack] = useState({
+    query,
+    cursors: back?.cursors ?? [""],
   });
-};
+  const cursors = stack.query === query ? stack.cursors : [""];
+  const before = cursors.at(-1)!;
+  const { data, error, loading, reload } = useResource<EventList>(
+    // The server ignores `again`: a new number only makes this a new request.
+    `/events?${query}${before && `&before=${encodeURIComponent(before)}`}${refresh ? `&again=${refresh}` : ""}`,
+    everyMs,
+    onDenied,
+    query,
+  );
 
-const clock = (at: number) =>
-  new Date(at).toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  useEffect(() => {
+    left = undefined;
+  }, []);
+  useEffect(() => {
+    if (data) onData?.(data);
+  }, [data, onData]);
+  const scroll = useRef(back?.scroll);
+  useLayoutEffect(() => {
+    if (data && scroll.current !== undefined) {
+      scrollTo(0, scroll.current);
+      scroll.current = undefined;
+    }
+  }, [data]);
 
-function byDay(events: EventLine[]) {
-  const days: { day: string; events: EventLine[] }[] = [];
-  for (const e of events) {
-    const name = day(e.received_at);
-    if (days.at(-1)?.day !== name) days.push({ day: name, events: [] });
-    days.at(-1)!.events.push(e);
-  }
-  return days;
+  const go = (next: string[]) => {
+    setStack({ query, cursors: next });
+    scrollTo(0, 0);
+  };
+
+  return (
+    <>
+      {error && <Failed error={error} retry={reload} stale={!!data} />}
+      {!data && !error && <Loading label="Loading events" />}
+      {data && data.total === 0 && empty}
+      {data && data.events.length > 0 && (
+        <ul className="panel rows events" aria-busy={loading}>
+          {data.events.map((e) => (
+            <EventRow
+              key={e.id}
+              event={e}
+              onOpen={() => {
+                left = { query, cursors, scroll: scrollY };
+              }}
+            />
+          ))}
+        </ul>
+      )}
+      {(cursors.length > 1 || (data && data.total > 0)) && (
+        <Pager
+          shown={
+            data && data.events.length
+              ? `Showing ${data.newer + 1} to ${data.newer + data.events.length} of ${count(data.total, "event")}`
+              : ""
+          }
+          words={["Newer", "Older"]}
+          onBack={
+            cursors.length > 1 && !loading
+              ? () => go(cursors.slice(0, -1))
+              : undefined
+          }
+          onOn={
+            data?.next && !loading && !error
+              ? () => go([...cursors, data.next!])
+              : undefined
+          }
+        />
+      )}
+    </>
+  );
 }
 
 export function EventsScreen({
@@ -147,56 +207,9 @@ export function EventsScreen({
     ...(status && { status }),
     ...(app && { destination: app }),
   }).toString();
-
-  const [loaded, setLoaded] = useState<Loaded>();
-  const [failure, setFailure] = useState<{ query: string; error: ApiError }>();
-  const [busy, setBusy] = useState(false);
-  const wanted = useRef(query);
-  const scroll = useRef<number>(undefined);
-
-  /** Runs a fetch, and drops its answer if the filters have changed meanwhile. */
-  const run = useCallback(
-    (fetching: () => Promise<Loaded>) =>
-      fetching().then(
-        (next) => {
-          if (next.query !== wanted.current) return;
-          setLoaded(next);
-          setFailure(undefined);
-        },
-        (error: unknown) => {
-          if (!(error instanceof ApiError)) throw error;
-          if (error.status === 401) onDenied();
-          setFailure({ query: wanted.current, error });
-        },
-      ),
-    [onDenied],
-  );
-
-  /** The same, for a button: it is disabled while the answer is coming. */
-  const press = async (fetching: () => Promise<Loaded>) => {
-    setBusy(true);
-    await run(fetching);
-    setBusy(false);
-  };
-
-  useEffect(() => {
-    wanted.current = query;
-    const back = left?.query === query ? left : undefined;
-    left = undefined;
-    scroll.current = back?.scroll;
-    void run(() => fetchPages(query, back?.pages ?? 1));
-  }, [query, run]);
-
-  useLayoutEffect(() => {
-    if (loaded && scroll.current !== undefined) {
-      scrollTo(0, scroll.current);
-      scroll.current = undefined;
-    }
-  }, [loaded]);
-
-  const current = loaded?.query === query ? loaded : undefined;
-  const error = failure?.query === query ? failure.error : undefined;
-  const filtered = !!query;
+  const [apps, setApps] = useState<EventList["apps"]>([]);
+  const [refresh, setRefresh] = useState(0);
+  const onData = useCallback((data: EventList) => setApps(data.apps), []);
 
   const filter = (name: string, value: string) => {
     const next = new URLSearchParams(query);
@@ -204,27 +217,11 @@ export function EventsScreen({
     else next.delete(name);
     navigate(next.size ? `/events?${next}` : "/events", { replace: true });
   };
-  const more = (from: Loaded) =>
-    press(async () => {
-      const page = await api<EventList>(
-        `/events?${from.query}&before=${encodeURIComponent(from.next!)}`,
-      );
-      return {
-        ...from,
-        events: [...from.events, ...page.events],
-        next: page.next,
-        pages: from.pages + 1,
-      };
-    });
-  const remember = () => {
-    if (current) left = { query, pages: current.pages, scroll: scrollY };
-  };
 
   return (
     <>
       <div className="headline">
         <h1 tabIndex={-1}>Events</h1>
-        <p>Everything Latch has saved, newest first.</p>
       </div>
       <div className="filters">
         <label className="field">
@@ -247,7 +244,7 @@ export function EventsScreen({
             onChange={(e) => filter("destination", e.target.value)}
           >
             <option value="">All apps</option>
-            {loaded?.apps.map((a) => (
+            {apps.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
                 {a.removed ? " (removed)" : ""}
@@ -255,71 +252,29 @@ export function EventsScreen({
             ))}
           </select>
         </label>
-        <button
-          className="button"
-          disabled={busy}
-          onClick={() =>
-            void press(() => fetchPages(query, current?.pages ?? 1))
-          }
-        >
+        <button className="button" onClick={() => setRefresh((n) => n + 1)}>
           Refresh
         </button>
       </div>
-
-      {error && (
-        <Failed
-          error={error}
-          retry={() => void press(() => fetchPages(query, current?.pages ?? 1))}
-          stale={!!current}
-        />
-      )}
-      {!current && !error && <Loading label="Loading events" />}
-      {current && current.events.length === 0 && (
-        <p>
-          {filtered ? (
-            <>
-              No events match. <Link to="/events">Show all events</Link>
-            </>
-          ) : (
-            <>
-              No events yet. <Link to="/try">Send some from Try it</Link>
-            </>
-          )}
-        </p>
-      )}
-      {current && current.events.length > 0 && (
-        <>
-          <p className="muted shown" role="status">
-            {current.next
-              ? `Showing the newest ${current.events.length}. There are more.`
-              : `Showing all ${count(current.events.length, "event")}.`}
+      <EventPages
+        query={query}
+        onDenied={onDenied}
+        onData={onData}
+        refresh={refresh}
+        empty={
+          <p className="panel">
+            {query ? (
+              <>
+                No events match. <Link to="/events">Show all events</Link>
+              </>
+            ) : (
+              <>
+                No events yet. <Link to="/try">Send some from Try it</Link>
+              </>
+            )}
           </p>
-          {byDay(current.events).map((group) => (
-            <section key={group.day}>
-              <h2 className="day">{group.day}</h2>
-              <ul className="panel rows">
-                {group.events.map((e) => (
-                  <EventRow
-                    key={e.id}
-                    event={e}
-                    when={clock(e.received_at)}
-                    onOpen={remember}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-          {current.next && (
-            <button
-              className="button more-events"
-              disabled={busy}
-              onClick={() => void more(current)}
-            >
-              {busy ? "Loading…" : "Show 50 more"}
-            </button>
-          )}
-        </>
-      )}
+        }
+      />
     </>
   );
 }

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError, api } from "./api";
+import { Circle } from "./words";
 
 export function navigate(
   path: string,
@@ -25,11 +26,13 @@ export function Link({
   className,
   children,
   current,
+  label,
 }: {
   to: string;
   className?: string;
   children: ReactNode;
   current?: boolean;
+  label?: string;
 }) {
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -40,6 +43,7 @@ export function Link({
     <a
       href={to}
       className={className}
+      aria-label={label}
       aria-current={current ? "page" : undefined}
       onClick={go}
     >
@@ -60,26 +64,30 @@ export function useResource<T>(
   path: string,
   everyMs?: number,
   onDenied?: () => void,
+  /** Paths of one group are pages of one thing: the last page stays up while the next loads. */
+  group?: string,
 ) {
   const [state, setState] = useState<{
     path: string;
+    group?: string;
     data?: T;
     error?: ApiError;
   }>({ path });
   const load = useCallback(async () => {
     try {
       const data = await api<T>(path);
-      setState({ path, data });
+      setState({ path, group, data });
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.status === 401) onDenied?.();
       setState((old) => ({
         path,
+        group,
         data: old.path === path ? old.data : undefined,
         error,
       }));
     }
-  }, [path, onDenied]);
+  }, [path, onDenied, group]);
 
   useEffect(() => {
     void load();
@@ -91,10 +99,12 @@ export function useResource<T>(
     return () => clearInterval(timer);
   }, [load, everyMs]);
 
-  const current = state.path === path ? state : { path };
+  const loading = state.path !== path;
+  const kept = group !== undefined && state.group === group;
   return {
-    data: current.data,
-    error: current.error,
+    data: !loading || kept ? state.data : undefined,
+    error: loading ? undefined : state.error,
+    loading,
     reload: () => void load(),
   };
 }
@@ -121,6 +131,7 @@ export function Failed({
 }) {
   return (
     <div className="failed" role="alert">
+      <Circle icon="alert" tone="amber" />
       <p>
         {stale ? `This may be out of date. ${error.message}` : error.message}
       </p>
@@ -146,6 +157,36 @@ export function time(at: number) {
 
 export const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
+
+/**
+ * Two buttons under a list shown ten at a time. One that cannot be used is marked, not
+ * disabled, so that keyboard focus is not thrown off it at either end of the list.
+ */
+export function Pager({
+  shown,
+  words: [back, on],
+  onBack,
+  onOn,
+}: {
+  shown: string;
+  words: [string, string];
+  onBack?: () => void;
+  onOn?: () => void;
+}) {
+  return (
+    <div className="pager">
+      <p role="status">{shown}</p>
+      <div>
+        <button className="button" aria-disabled={!onBack} onClick={onBack}>
+          {back}
+        </button>
+        <button className="button" aria-disabled={!onOn} onClick={onOn}>
+          {on}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * A button that asks before acting. Focus starts on Cancel, Escape closes, and

@@ -8,16 +8,25 @@ import {
 } from "react";
 import { api, type Created, type Setup } from "./api";
 import { ConfirmButton, Failed, Loading, count, useResource } from "./ui";
-import { Status, sourceName } from "./words";
+import { Circle, sourceName } from "./words";
 
 const listed = (names: string | null) =>
   names?.split(",").map(sourceName).join(", ");
 
-function Copy({ value, what }: { value: string; what: string }) {
+function Copy({
+  value,
+  what,
+  bare,
+}: {
+  value: string;
+  what: string;
+  /** The button alone. */
+  bare?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <span className="copy">
-      <code>{value}</code>
+      {!bare && <code>{value}</code>}
       <button
         type="button"
         className="button"
@@ -89,6 +98,7 @@ function AddForm({
   onAdded: (created: Created) => void;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -99,7 +109,7 @@ function AddForm({
     try {
       onAdded(await api<Created>(path, fields(new FormData(form))));
       form.reset();
-      form.closest("details")?.removeAttribute("open");
+      setOpen(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "It was not added.");
     } finally {
@@ -107,9 +117,16 @@ function AddForm({
     }
   };
   return (
-    <details className="panel add">
-      <summary>{label}</summary>
-      <form onSubmit={(e) => void submit(e)}>
+    <>
+      <button
+        type="button"
+        className="button primary add-button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {label}
+      </button>
+      <form className="add" hidden={!open} onSubmit={(e) => void submit(e)}>
         {children}
         {error && (
           <p className="red" role="alert">
@@ -120,7 +137,7 @@ function AddForm({
           {busy ? "Adding…" : label}
         </button>
       </form>
-    </details>
+    </>
   );
 }
 
@@ -246,7 +263,7 @@ function RemoveApp({
       title={`Remove ${app.name}?`}
       confirmLabel="Remove app"
       busyLabel="Removing…"
-      className="button"
+      className="button quiet-danger"
       danger
       ariaLabel={`Remove ${app.name}`}
       onOpen={reload}
@@ -303,7 +320,7 @@ function RemoveSource({
       title={`Remove ${name}?`}
       confirmLabel="Remove source"
       busyLabel="Removing…"
-      className="button"
+      className="button quiet-danger"
       danger
       ariaLabel={`Remove ${name}`}
       onOpen={reload}
@@ -320,7 +337,7 @@ function RemoveSource({
       </p>
       <p>
         {source.events
-          ? `Its ${count(source.events, "saved event")} and their history are kept.`
+          ? `Its ${count(source.events, "saved event")} and ${source.events === 1 ? "its" : "their"} history are kept.`
           : "No events have arrived from it."}
       </p>
       {source.waiting > 0 && (
@@ -353,9 +370,6 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
     <>
       <div className="headline">
         <h1 tabIndex={-1}>Apps and sources</h1>
-        <p>
-          Sources send events to Latch, and Latch sends them on to your apps.
-        </p>
       </div>
       {error && <Failed error={error} retry={reload} stale={!!data} />}
       {!data && !error && <Loading label="Loading your apps and sources" />}
@@ -370,45 +384,9 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
         />
       )}
       {data && (
-        <div className="setup">
-          <section aria-labelledby="apps">
+        <div className="two">
+          <section className="panel card-list" aria-labelledby="apps">
             <h2 id="apps">Apps</h2>
-            <ul className="panel rows">
-              {data.apps.map((app) => (
-                <li key={app.id}>
-                  <span>
-                    <b>{app.name}</b>
-                    {app.kind === "simulator" && (
-                      <span className="tag">Practice</span>
-                    )}
-                    {app.url && <small>{app.url}</small>}
-                    <small>
-                      {app.sources
-                        ? `Gets events from ${listed(app.sources)}`
-                        : "Gets no events"}
-                    </small>
-                    {!!app.paused && (
-                      <Status icon="paused" tone="amber">
-                        Paused
-                      </Status>
-                    )}
-                  </span>
-                  <div className="row-actions">
-                    <PauseButton app={app} onDone={reload} />
-                    {app.kind === "http" ? (
-                      <RemoveApp
-                        app={app}
-                        data={data}
-                        reload={reload}
-                        onDone={gone(app.name)}
-                      />
-                    ) : (
-                      <small className="kept">Can’t be removed</small>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
             <AddForm
               label="Add app"
               path="/setup/apps"
@@ -441,38 +419,42 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                 Sample events from Try it are never sent to your apps.
               </p>
             </AddForm>
-          </section>
-          <section aria-labelledby="sources">
-            <h2 id="sources">Sources</h2>
-            <ul className="panel rows">
-              {data.sources.map((source) => (
-                <li key={source.id}>
-                  <span>
-                    <b>{sourceName(source.name)}</b>
-                    {!source.apps && (
-                      <Status icon="alert" tone="amber">
-                        Goes nowhere: its events are saved, not sent
-                      </Status>
-                    )}
-                    <details>
-                      <summary>Address to send to</summary>
-                      <Copy value={source.ingest_url} what="address" />
-                    </details>
+            <p className="muted">Where Latch sends events.</p>
+            <ul className="rows">
+              {data.apps.map((app) => (
+                <li key={app.id}>
+                  <Circle
+                    icon={app.paused ? "pause" : "check"}
+                    tone={app.paused ? "amber" : "green"}
+                  />
+                  <span className="what">
+                    <b>{app.name}</b>
+                    <small>{app.url ?? "Practice app run by Latch"}</small>
+                    <small>
+                      {app.sources
+                        ? `Gets events from ${listed(app.sources)}`
+                        : "Gets no events"}
+                    </small>
+                    {!!app.paused && <small className="amber">Paused</small>}
+                    {app.kind !== "http" && <small>Can’t be removed</small>}
                   </span>
                   <div className="row-actions">
-                    {source.provider === "generic" ? (
-                      <RemoveSource
-                        source={source}
+                    <PauseButton app={app} onDone={reload} />
+                    {app.kind === "http" && (
+                      <RemoveApp
+                        app={app}
+                        data={data}
                         reload={reload}
-                        onDone={gone(sourceName(source.name))}
+                        onDone={gone(app.name)}
                       />
-                    ) : (
-                      <small className="kept">Can’t be removed</small>
                     )}
                   </div>
                 </li>
               ))}
             </ul>
+          </section>
+          <section className="panel card-list" aria-labelledby="sources">
+            <h2 id="sources">Sources</h2>
             <AddForm
               label="Add source"
               path="/setup/sources"
@@ -527,6 +509,41 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                 options={data.apps}
               />
             </AddForm>
+            <p className="muted">Services that send events to Latch.</p>
+            <ul className="rows">
+              {data.sources.map((source) => (
+                <li key={source.id}>
+                  <Circle icon="arrived" tone="grey" />
+                  <span className="what">
+                    <b>{sourceName(source.name)}</b>
+                    {source.apps ? (
+                      <small>Goes to {listed(source.apps)}</small>
+                    ) : (
+                      <small className="amber">
+                        Goes nowhere: its events are saved, not sent
+                      </small>
+                    )}
+                    {source.provider !== "generic" && (
+                      <small>Can’t be removed</small>
+                    )}
+                    <details>
+                      <summary>Show address</summary>
+                      <code>{source.ingest_url}</code>
+                    </details>
+                  </span>
+                  <div className="row-actions">
+                    <Copy value={source.ingest_url} what="address" bare />
+                    {source.provider === "generic" && (
+                      <RemoveSource
+                        source={source}
+                        reload={reload}
+                        onDone={gone(sourceName(source.name))}
+                      />
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
         </div>
       )}

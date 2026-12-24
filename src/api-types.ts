@@ -140,6 +140,9 @@ export interface EventLine {
 export interface EventList {
   events: EventLine[];
   next: string | null;
+  /** How many events match the filters, and how many of them are newer than this page. */
+  total: number;
+  newer: number;
   /** Every app, removed ones last, to filter by. */
   apps: { id: string; name: string; removed: number }[];
 }

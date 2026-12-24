@@ -10,7 +10,13 @@ import {
   time,
   useResource,
 } from "./ui";
-import { Icon, Status, sourceName, type IconName, type Tone } from "./words";
+import {
+  Circle,
+  sourceName,
+  typeName,
+  type IconName,
+  type Tone,
+} from "./words";
 
 function standing(
   d: Delivery,
@@ -18,13 +24,13 @@ function standing(
 ): { icon: IconName; tone: Tone; text: string } {
   if (d.status === "succeeded")
     return {
-      icon: "working",
+      icon: "check",
       tone: "green",
       text: `Sent ${time(d.completed_at!)}`,
     };
   if (received)
     return {
-      icon: "working",
+      icon: "check",
       tone: "green",
       text:
         d.status === "dead"
@@ -33,13 +39,13 @@ function standing(
     };
   if (d.status === "dead" && d.dead_reason === "app_removed")
     return {
-      icon: "failing",
+      icon: "cross",
       tone: "red",
       text: "Not sent. The app was removed",
     };
   if (d.status === "dead") {
     return {
-      icon: "failing",
+      icon: "cross",
       tone: "red",
       text:
         d.dead_reason === "held_too_long"
@@ -49,20 +55,20 @@ function standing(
   }
   if (d.paused)
     return {
-      icon: "paused",
+      icon: "pause",
       tone: "amber",
       text: "Waiting: the app is paused",
     };
   if (d.status === "in_flight")
-    return { icon: "waiting", tone: "grey", text: "Sending now" };
+    return { icon: "clock", tone: "grey", text: "Sending now" };
   if (d.failing_since)
     return {
-      icon: "waiting",
+      icon: "clock",
       tone: "amber",
       text: "Waiting until the app works again",
     };
   return {
-    icon: "waiting",
+    icon: "clock",
     tone: "amber",
     text: `Trying again at ${time(d.next_attempt_at)}`,
   };
@@ -73,18 +79,18 @@ function step(
   app: string,
 ): { icon: IconName; tone: Tone; text: string } {
   if (a.outcome === "succeeded")
-    return { icon: "working", tone: "green", text: `${app} received it` };
+    return { icon: "check", tone: "green", text: `${app} received it` };
   if (a.outcome === null)
-    return { icon: "waiting", tone: "grey", text: `Sending to ${app}` };
+    return { icon: "clock", tone: "grey", text: `Sending to ${app}` };
   if (a.outcome === "http_error")
     return {
-      icon: "failing",
+      icon: "cross",
       tone: "red",
       text: `${app} returned an error (code ${a.http_status})`,
     };
   if (a.outcome === "timeout")
     return {
-      icon: "failing",
+      icon: "cross",
       tone: "red",
       text: `${app} did not answer in time`,
     };
@@ -94,7 +100,7 @@ function step(
       tone: "amber",
       text: `No result recorded for ${app}. It may have arrived`,
     };
-  return { icon: "failing", tone: "red", text: `${app} could not be reached` };
+  return { icon: "cross", tone: "red", text: `${app} could not be reached` };
 }
 
 function pretty(body: string) {
@@ -194,111 +200,117 @@ export function EventScreen({
           {onItsWay ? "Latch is sending this event" : headline}
         </h1>
         <p>
-          {event.type} from {sourceName(event.source)}, arrived{" "}
-          {time(event.received_at)}.
+          {typeName(event.type)} from {sourceName(event.source)}, arrived{" "}
+          {time(event.received_at)}
           {who && (
             <>
-              {" "}
-              About{" "}
-              <Link to={`/?customer=${encodeURIComponent(who)}`}>{who}</Link>.
+              , about{" "}
+              <Link to={`/?customer=${encodeURIComponent(who)}`}>{who}</Link>
             </>
           )}
         </p>
       </div>
 
-      {latest.length > 0 && (
-        <ul className="panel rows apps">
-          {latest.map((d) => {
-            const s = standing(d, received.has(d.destination_id));
-            return (
-              <li key={d.id}>
-                <span>
-                  <b>{d.destination_name}</b>
-                  <Status icon={s.icon} tone={s.tone}>
-                    {s.text}
-                  </Status>
-                </span>
-                {!d.app_removed &&
-                  (d.status === "succeeded" || d.status === "dead") && (
-                    <ReplayButton
-                      className="button"
-                      label="Send again"
-                      title={`Send this event to ${d.destination_name} again?`}
-                      path={`/deliveries/${d.id}/replay`}
-                      onDone={reload}
-                    />
-                  )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <div className="two">
+        <div>
+          {latest.length > 0 && (
+            <ul className="panel rows apps">
+              {latest.map((d) => {
+                const s = standing(d, received.has(d.destination_id));
+                return (
+                  <li key={d.id}>
+                    <Circle icon={s.icon} tone={s.tone} />
+                    <span className="what">
+                      <b>{d.destination_name}</b>
+                      <small>{s.text}</small>
+                    </span>
+                    {!d.app_removed &&
+                      (d.status === "succeeded" || d.status === "dead") && (
+                        <ReplayButton
+                          className="button"
+                          label="Send again"
+                          title={`Send this event to ${d.destination_name} again?`}
+                          path={`/deliveries/${d.id}/replay`}
+                          onDone={reload}
+                        />
+                      )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <section className="panel fold">
+            <details>
+              <summary>
+                What arrived (
+                {size < 1000
+                  ? `${size} bytes`
+                  : `${(size / 1000).toFixed(1)} KB`}
+                )
+              </summary>
+              <pre>{pretty(event.body)}</pre>
+            </details>
+          </section>
+          <section className="panel fold">
+            <details>
+              <summary>Technical details</summary>
+              <pre>
+                {`Latch ID: ${event.id}\n${sourceName(event.source)} ID: ${event.provider_event_id ?? "none"}\nType: ${event.type}\n\n`}
+                {Object.entries(headers)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join("\n")}
+              </pre>
+            </details>
+          </section>
+        </div>
 
-      <section className="panel">
-        <h2>What happened</h2>
-        <ol className="timeline">
-          <li className="grey">
-            <Icon name="working" />
-            <div>
-              <b>{arrived}</b>
-              <small>
-                {time(event.received_at)}
-                {!imported && " · saved before Latch replied"}
-                {event.duplicate_count > 0 &&
-                  ` · sent ${count(event.duplicate_count, "more time", "more times")} by ${sourceName(event.source)}`}
-              </small>
-            </div>
-          </li>
-          {attempts.map((a) => {
-            const s = step(a, app(a.delivery_id));
-            const reply = [
-              a.outcome !== "http_error" && a.error,
-              a.response_snippet,
-            ]
-              .filter(Boolean)
-              .join("\n");
-            return (
-              <li key={a.delivery_id + a.number} className={s.tone}>
-                <Icon name={s.icon} />
-                <div>
-                  <b>{s.text}</b>
-                  <small>
-                    {time(a.started_at)} · try {a.number}
-                    {a.finished_at
-                      ? ` · took ${a.finished_at - a.started_at} ms`
-                      : ""}
-                  </small>
+        <section className="panel">
+          <h2>What happened</h2>
+          <ol className="rows timeline">
+            <li>
+              <Circle icon="arrived" tone="grey" />
+              <span className="what">
+                <b>{arrived}</b>
+                <small>
+                  {time(event.received_at)}
+                  {!imported && ", saved before Latch replied"}
+                  {event.duplicate_count > 0 &&
+                    `, sent ${count(event.duplicate_count, "more time", "more times")} by ${sourceName(event.source)}`}
+                </small>
+              </span>
+            </li>
+            {attempts.map((a) => {
+              const s = step(a, app(a.delivery_id));
+              const reply = [
+                a.outcome !== "http_error" && a.error,
+                a.response_snippet,
+              ]
+                .filter(Boolean)
+                .join("\n");
+              return (
+                <li key={a.delivery_id + a.number}>
+                  <Circle icon={s.icon} tone={s.tone} />
+                  <span className="what">
+                    <b>{s.text}</b>
+                    <small>
+                      {time(a.started_at)}, try {a.number}
+                      {a.finished_at
+                        ? `, took ${a.finished_at - a.started_at} ms`
+                        : ""}
+                    </small>
+                  </span>
                   {reply && (
                     <details>
                       <summary>What came back</summary>
                       <pre>{reply}</pre>
                     </details>
                   )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      <section className="panel folds">
-        <details>
-          <summary>
-            What arrived (
-            {size < 1000 ? `${size} bytes` : `${(size / 1000).toFixed(1)} KB`})
-          </summary>
-          <pre>{pretty(event.body)}</pre>
-        </details>
-        <details>
-          <summary>Technical details</summary>
-          <pre>
-            {`Latch ID: ${event.id}\n${sourceName(event.source)} ID: ${event.provider_event_id ?? "none"}\n\n`}
-            {Object.entries(headers)
-              .map(([k, v]) => `${k}: ${v}`)
-              .join("\n")}
-          </pre>
-        </details>
-      </section>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      </div>
     </>
   );
 }

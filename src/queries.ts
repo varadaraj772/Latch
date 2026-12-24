@@ -17,7 +17,7 @@ import type {
 import { alerts } from "./alerts";
 import { PROFILES } from "./retry";
 
-const PAGE = 50;
+const PAGE = 10;
 
 interface ProblemRow extends Counts {
   id: string;
@@ -160,7 +160,7 @@ export async function home(
            FROM deliveries d JOIN events e ON e.id = d.event_id JOIN sources s ON s.id = e.source_id
            WHERE d.incident_id = ? AND d.replay_of IS NULL AND e.subject_kind = 'customer'
              AND d.status <> 'succeeded' AND d.recovered_at IS NULL
-           GROUP BY s.id, COALESCE(e.subject_id, e.subject_email) ORDER BY first LIMIT 2`,
+           GROUP BY s.id, COALESCE(e.subject_id, e.subject_email) ORDER BY first LIMIT 3`,
           )
           .bind(row.id),
       ]);
@@ -246,14 +246,21 @@ export async function events(
   else if (filter.status === "not_sent")
     where.push(some(`d.status = 'dead' AND ${MISSING} AND NOT ${COMING}`));
   else if (filter.destination) where.push(some());
+  const matching = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const matchingArgs = [...args];
+  // How many of them come before this page: the cursor's event and all newer.
+  let earlier = "0";
+  const countArgs = [...matchingArgs];
   if (filter.before) {
     const [at, id] = filter.before.split("_");
+    const cursor = [Number(at), id ?? ""];
     where.push(
-      `(e.received_at, e.id) < (${param(Number(at))}, ${param(id ?? "")})`,
+      `(e.received_at, e.id) < (${param(cursor[0])}, ${param(cursor[1])})`,
     );
+    earlier = `(e.received_at, e.id) >= (?${countArgs.push(cursor[0])}, ?${countArgs.push(cursor[1])})`;
   }
 
-  const [found, apps] = await db.batch([
+  const [found, counted, apps] = await db.batch([
     db
       .prepare(
         `SELECT e.id, e.type, e.received_at, e.subject_kind, e.subject_id, e.subject_email, s.name AS source,
@@ -267,16 +274,30 @@ export async function events(
          ORDER BY e.received_at DESC, e.id DESC LIMIT ${PAGE}`,
       )
       .bind(...args),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS total, COALESCE(SUM(${earlier}), 0) AS newer FROM events e ${matching}`,
+      )
+      .bind(...countArgs),
     db.prepare(
       "SELECT id, name, removed_at IS NOT NULL AS removed FROM destinations ORDER BY removed, name",
     ),
   ]);
   const results = found!.results as EventLine[];
   const last = results.at(-1);
+  const { total, newer } = counted!.results[0] as {
+    total: number;
+    newer: number;
+  };
   return {
     events: results,
+    // Only when there is something older: a last page of exactly ten offers nothing further.
     next:
-      results.length === PAGE && last ? `${last.received_at}_${last.id}` : null,
+      last && newer + results.length < total
+        ? `${last.received_at}_${last.id}`
+        : null,
+    total,
+    newer,
     apps: apps!.results as EventList["apps"],
   };
 }

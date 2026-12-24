@@ -21,11 +21,11 @@ function Sent({
   return (
     <div className="message">
       {state === "sent" ? (
-        <Status icon="working" tone="green">
+        <Status icon="check" tone="green">
           {what} sent {sent_at ? `at ${time(sent_at)} ` : ""}to {to}
         </Status>
       ) : state === "failed" ? (
-        <Status icon="failing" tone="red">
+        <Status icon="cross" tone="red">
           {what} not sent: {reason}. Latch gave up after {max_tries} tries.
         </Status>
       ) : state === "skipped" ? (
@@ -34,7 +34,7 @@ function Sent({
           {reason ? `, because ${reason}` : ""}.
         </Status>
       ) : (
-        <Status icon="waiting" tone="amber">
+        <Status icon="clock" tone="amber">
           {what} not sent yet
           {reason
             ? `: ${reason}. Latch tries again at ${time(next_try_at!)} (${tries} of ${max_tries} tries used).`
@@ -80,7 +80,7 @@ export function CardAlert({
 }) {
   return (
     <details className="alert-fold">
-      <summary>{brief(record.alert)}. Read it</summary>
+      <summary>{brief(record.alert)}</summary>
       <Messages record={record} channel={channel} />
     </details>
   );

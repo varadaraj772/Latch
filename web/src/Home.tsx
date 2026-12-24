@@ -6,19 +6,19 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import {
   api,
   type Destination,
-  type EventList,
   type Home,
   type Incident,
   type Problem,
   type Subject,
 } from "./api";
 import { AlertHistory, CardAlert } from "./Alerts";
-import { EventRow } from "./Events";
+import { EventPages } from "./Events";
 import {
   BackHome,
   Failed,
   Link,
   Loading,
+  Pager,
   ReplayButton,
   count,
   navigate,
@@ -26,8 +26,7 @@ import {
   useResource,
 } from "./ui";
 import {
-  Icon,
-  Status,
+  Circle,
   shortName,
   sourceName,
   type IconName,
@@ -41,7 +40,8 @@ export function HomeScreen({
   term: string;
   onDenied: () => void;
 }) {
-  const lookup = <Lookup key={term} term={term} />;
+  // Narrow screens only: on wide ones it is in the header.
+  const lookup = <Lookup key={term} term={term} className="on-home" />;
   return term ? (
     <Found term={term} lookup={lookup} onDenied={onDenied} />
   ) : (
@@ -49,7 +49,13 @@ export function HomeScreen({
   );
 }
 
-function Lookup({ term }: { term: string }) {
+export function Lookup({
+  term,
+  className = "",
+}: {
+  term: string;
+  className?: string;
+}) {
   const [value, setValue] = useState(term);
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
@@ -58,12 +64,14 @@ function Lookup({ term }: { term: string }) {
     );
   };
   return (
-    <form className="lookup" role="search" onSubmit={submit}>
-      <label htmlFor="customer" className="sr-only">
-        Customer email or ID
-      </label>
+    <form
+      className={`lookup ${className}`}
+      role="search"
+      onSubmit={submit}
+      autoComplete="off"
+    >
       <input
-        id="customer"
+        aria-label="Customer email or ID"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Customer email or ID"
@@ -71,7 +79,8 @@ function Lookup({ term }: { term: string }) {
         autoCorrect="off"
         enterKeyHint="search"
       />
-      <button className="button">Find</button>
+      {/* Enter finds; the button is for those who need one to press. */}
+      <button className="button sr-unless-focused">Find</button>
     </form>
   );
 }
@@ -79,17 +88,14 @@ function Lookup({ term }: { term: string }) {
 function Headline({
   title,
   children,
-  after,
 }: {
   title: string;
   children?: ReactNode;
-  after?: ReactNode;
 }) {
   return (
     <div className="headline">
       <h1 tabIndex={-1}>{title}</h1>
       {children && <p>{children}</p>}
-      {after}
     </div>
   );
 }
@@ -142,11 +148,18 @@ function problemsOf(home: Home): Item[] {
   );
 }
 
-/** Fits "It … since 11:18". */
 function symptom(p: Problem) {
-  if (p.failure?.outcome === "http_error") return "has returned errors";
-  if (p.failure?.outcome === "timeout") return "has not answered in time";
-  return "could not be reached";
+  if (p.failure?.outcome === "http_error")
+    return `It is returning error ${p.failure.status}.`;
+  if (p.failure?.outcome === "timeout") return "It is not answering in time.";
+  return "Latch cannot reach it.";
+}
+
+function minutes(ms: number) {
+  const n = Math.max(1, Math.round(ms / 60_000));
+  if (n < 60) return count(n, "minute");
+  if (n < 48 * 60) return count(Math.round(n / 60), "hour");
+  return count(Math.round(n / 1440), "day");
 }
 
 function headline(
@@ -173,28 +186,46 @@ function headline(
       text: `${count(home.events_last_day ?? 0, "event")} arrived in the last 24 hours. Checked at ${time(home.now)}.`,
     };
   }
-  const failing = items.filter((i) => i.kind === "failing");
+  // Failing or paused: either way events are not reaching the app.
+  const stuck = items.flatMap((i) =>
+    i.kind === "failing"
+      ? [{ name: i.problem.name, waiting: i.problem.waiting }]
+      : i.kind === "paused"
+        ? [{ name: i.app.name, waiting: i.app.waiting }]
+        : [],
+  );
+  if (stuck.length > 1) {
+    const held = stuck.filter((a) => a.waiting);
+    return {
+      title: `${stuck.length} apps are not getting events`,
+      text: held.length
+        ? `Saved and waiting: ${held.map((a) => `${a.waiting} for ${shortName(a.name)}`).join(", ")}.`
+        : "What Latch accepted for them is still saved.",
+    };
+  }
   switch (first.kind) {
     case "failing": {
       const p = first.problem;
-      const others = failing.length - 1;
       return {
-        title: others
-          ? `Your ${p.name} and ${count(others, "other app")} are failing`
-          : `Your ${p.name} is failing`,
-        text: `${others ? shortName(p.name) : "It"} ${symptom(p)} since ${time(p.failing_since!)}.${p.waiting ? " Events Latch accepted are saved and will be sent when it works again." : " Latch has stopped trying some events. They are still saved."}`,
+        title: `Your ${p.name} is not getting events`,
+        text: p.waiting
+          ? `${count(p.waiting, "event is", "events are")} saved and waiting for it.`
+          : "Latch has stopped trying some events. They are still saved.",
       };
     }
     case "missed":
       return {
         title: `Your ${first.problem.name} missed some events`,
-        text: `Latch stopped trying to send ${count(first.problem.needs_action, "event")}. They are saved, and you can send them again.`,
+        text: `Latch stopped trying to send ${count(first.problem.needs_action, "event")}. ${first.problem.needs_action === 1 ? "It is saved, and you can send it" : "They are saved, and you can send them"} again.`,
       };
     case "refused": {
       const r = first.rejection;
+      const one = r.count === 1;
       return {
-        title: `Some ${sourceName(r.source)} requests are not being saved`,
-        text: "Latch turned them away, so it has no copy of them.",
+        title: one
+          ? `A ${sourceName(r.source)} request was not saved`
+          : `Some ${sourceName(r.source)} requests are not being saved`,
+        text: `Latch turned ${one ? "it" : "them"} away, so it has no copy of ${one ? "it" : "them"}.`,
       };
     }
     case "paused":
@@ -238,11 +269,12 @@ function AppsNow({ home, items }: { home: Home; items: Item[] }) {
     many: string,
   ) =>
     group.length > 0 && (
-      <li>
-        <Status icon={icon} tone={tone}>
+      <li className={`panel app-line ${tone}`}>
+        <Circle icon={icon} tone={tone} />
+        <b>
           {names.format(group.map((d) => d.name))}{" "}
           {group.length === 1 ? one : many}
-        </Status>
+        </b>
       </li>
     );
   const working = apps.filter((d) => !d.failing_since && d.last_delivered_at);
@@ -253,23 +285,17 @@ function AppsNow({ home, items }: { home: Home; items: Item[] }) {
   if (!working.length && !retrying.length && !unused.length) return null;
   return (
     <ul className="apps-now">
-      {line(
-        working,
-        "working",
-        "green",
-        "is working as normal.",
-        "are working as normal.",
-      )}
+      {line(working, "check", "green", "is working.", "are working.")}
       {line(
         retrying,
-        "waiting",
+        "clock",
         "amber",
         "is being retried after errors.",
         "are being retried after errors.",
       )}
       {line(
         unused,
-        "waiting",
+        "clock",
         "grey",
         "has had nothing sent to it yet.",
         "have had nothing sent to them yet.",
@@ -287,9 +313,12 @@ const day = (at: number) => {
     hour: "2-digit",
     minute: "2-digit",
   });
-  return date.toDateString() === new Date().toDateString()
-    ? clock
-    : `${date.toLocaleDateString("en-GB", { weekday: "long" })} ${clock}`;
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (date.toDateString() === new Date().toDateString()) return clock;
+  if (date.toDateString() === tomorrow.toDateString())
+    return `tomorrow ${clock}`;
+  return `${date.toLocaleDateString("en-GB", { weekday: "long" })} ${clock}`;
 };
 
 const lookupPath = (who: string) => `/?customer=${encodeURIComponent(who)}`;
@@ -307,34 +336,40 @@ function Everyone({
     undefined,
     onDenied,
   );
+  const [page, setPage] = useState(0);
   if (error) return <Failed error={error} retry={reload} />;
   if (!data) return <Loading label="Loading everyone affected" />;
   const status = (s: Subject) =>
-    s.needs_action ? "not sent" : s.waiting ? "waiting" : "sent";
+    s.needs_action ? "not sent" : s.waiting ? "waiting" : "delivered";
   const unnamed = data.unidentified.reduce((n, s) => n + s.affected, 0);
+  const all = [...data.customers, ...data.repositories];
+  // In the server's order: what needs her first, so these are not newer and older.
+  const last = Math.max(0, Math.ceil(all.length / 10) - 1);
+  const at = Math.min(page, last);
+  const shown = all.slice(at * 10, at * 10 + 10);
   return (
     <>
       <ul className="people">
-        {data.customers.map((s) => (
+        {shown.map((s) => (
           <li key={s.source + s.subject}>
             <Link to={lookupPath(s.email ?? s.subject!)}>
               {s.email ?? s.subject}
             </Link>
             <small>
-              {sourceName(s.source)} · {count(s.affected, "event")} ·{" "}
-              {status(s)}
-            </small>
-          </li>
-        ))}
-        {data.repositories.map((s) => (
-          <li key={s.source + s.subject}>
-            <Link to={lookupPath(s.subject!)}>{s.subject}</Link>
-            <small>
-              Code repository · {count(s.affected, "event")} · {status(s)}
+              {s.kind === "repository" ? "Repository" : sourceName(s.source)},{" "}
+              {count(s.affected, "event")}, {status(s)}
             </small>
           </li>
         ))}
       </ul>
+      {all.length > 10 && (
+        <Pager
+          shown={`Showing ${at * 10 + 1} to ${at * 10 + shown.length} of ${all.length} affected`}
+          words={["Previous", "Next"]}
+          onBack={at > 0 ? () => setPage(at - 1) : undefined}
+          onOn={at < last ? () => setPage(at + 1) : undefined}
+        />
+      )}
       {unnamed > 0 && (
         <p className="muted">
           {count(unnamed, "event")} with no customer named.
@@ -344,31 +379,37 @@ function Everyone({
   );
 }
 
+/** A circle in the first column; the title and everything under it line up in the second. */
 function Card({
   id,
   tone,
   icon,
   title,
+  state,
   children,
 }: {
   id: string;
   tone: "red" | "amber";
   icon: IconName;
   title: string;
+  state: string;
   children: ReactNode;
 }) {
   return (
     <section
-      className={`panel card ${tone}`}
+      className="panel card"
       id={id}
       tabIndex={-1}
       aria-labelledby={`${id}-title`}
     >
-      <h2 id={`${id}-title`}>
-        <Icon name={icon} />
-        {title}
-      </h2>
-      {children}
+      <Circle icon={icon} tone={tone} />
+      <div className="body">
+        <div className="title">
+          <h2 id={`${id}-title`}>{title}</h2>
+          <p className={tone}>{state}</p>
+        </div>
+        {children}
+      </div>
     </section>
   );
 }
@@ -412,11 +453,13 @@ function ResumeButton({
 
 function ProblemCard({
   item,
+  now,
   alert,
   onChange,
   onDenied,
 }: {
   item: Extract<Item, { problem: Problem }>;
+  now: number;
   alert?: ReactNode;
   onChange: () => void;
   onDenied: () => void;
@@ -429,15 +472,22 @@ function ProblemCard({
     if (linked) document.getElementById(id)?.scrollIntoView();
   }, [linked, id]);
 
-  const name = shortName(p.name);
-  const waiting = count(p.waiting, "delivery", "deliveries");
-  const stopped = count(p.needs_action, "delivery", "deliveries");
+  const one = p.waiting === 1;
   const title =
     kind === "recovering"
-      ? `${waiting} to ${name} ${p.waiting === 1 ? "is" : "are"} being sent`
-      : p.waiting
-        ? `${waiting} to ${name} ${p.waiting === 1 ? "is" : "are"} waiting`
-        : `${stopped} to ${name} did not arrive`;
+      ? `${p.name} is catching up`
+      : `${kind === "missed" ? "Check" : "Fix"} the ${p.name}`;
+  const state = paused
+    ? "Paused"
+    : kind === "recovering"
+      ? "Working again"
+      : kind === "missed"
+        ? "Latch stopped trying"
+        : `Failing for ${minutes(now - p.failing_since!)}`;
+  const older =
+    p.needs_action === 1
+      ? "1 older event; send it"
+      : `${p.needs_action} older events; send those`;
 
   const records = p.by_source.reduce((n, s) => n + s.records, 0);
   const rest = [
@@ -459,36 +509,42 @@ function ProblemCard({
     }),
   ].filter(Boolean) as string[];
 
+  const everyone = p.by_source.reduce(
+    (n, s) => n + s.records + s.repositories,
+    0,
+  );
+
   return (
     <Card
       id={id}
       tone={kind === "failing" ? "red" : "amber"}
-      icon={kind === "recovering" ? "waiting" : "alert"}
+      icon={kind === "recovering" ? "clock" : "alert"}
       title={title}
+      state={state}
     >
       <p>
         {kind === "recovering" ? (
-          <>Nothing to do. Latch is sending them now.</>
-        ) : paused ? (
-          <>
-            <b>Do this:</b> fix the {p.name}, then resume sending. It is paused.
-          </>
-        ) : p.waiting ? (
-          <>
-            <b>Do this:</b> fix the {p.name}. Latch then sends them for you.
-            {p.held_until
-              ? ` The oldest is kept until ${day(p.held_until)}.`
-              : ""}
-          </>
+          `Nothing to do. Latch is sending ${count(p.waiting, "event")} now.`
         ) : (
           <>
-            <b>Do this:</b> {kind === "failing" ? "fix" : "check"} the {p.name},
-            then send them again.
+            {kind === "failing" && `${symptom(p)} `}
+            {p.waiting > 0 ? (
+              <>
+                {count(p.waiting, "event is", "events are")} waiting and will{" "}
+                {paused
+                  ? `be sent when you resume. It is paused, so fix it first.`
+                  : `send ${one ? "itself" : "themselves"} once it works.`}
+                {p.held_until
+                  ? ` ${one ? "It is" : "The oldest is"} kept until ${day(p.held_until)}.`
+                  : ""}
+                {p.needs_action > 0 &&
+                  ` Latch has stopped trying ${older} again after the fix.`}
+              </>
+            ) : (
+              `Latch stopped trying ${count(p.needs_action, "event")}. ${p.needs_action === 1 ? "It is saved: send it" : "They are saved: send them"} again after the fix.`
+            )}
           </>
         )}
-        {p.waiting > 0 &&
-          p.needs_action > 0 &&
-          ` Latch has stopped trying ${p.needs_action} older ones; send those again after the fix.`}
       </p>
 
       {all ? (
@@ -496,32 +552,16 @@ function ProblemCard({
       ) : (
         <>
           {p.top.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Who is affected</th>
-                  <th scope="col">From</th>
-                  <th scope="col">Events</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.top.map((t) => (
-                  <tr key={t.source + t.who}>
-                    <td>
-                      <Link to={lookupPath(t.who)}>{t.who}</Link>
-                    </td>
-                    <td>{sourceName(t.source)}</td>
-                    <td>
-                      {t.count}
-                      <span className="narrow">
-                        {" "}
-                        {t.count === 1 ? "event" : "events"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="well" aria-label="Who is affected">
+              {p.top.map((t) => (
+                <li key={t.source + t.who}>
+                  <Link to={lookupPath(t.who)}>{t.who}</Link>
+                  <span>
+                    {sourceName(t.source)}, {count(t.count, "event")}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
           {rest.length > 0 && (
             <p className="muted">
@@ -536,7 +576,7 @@ function ProblemCard({
         {paused && <ResumeButton appId={p.destination_id} onDone={onChange} />}
         {p.needs_action > 0 && (
           <ReplayButton
-            className="button primary block"
+            className="button primary"
             label={`Send ${p.needs_action} again`}
             title={`Send ${count(p.needs_action, "event")} to ${p.name} again?`}
             path={`/incidents/${p.id}/replay`}
@@ -545,15 +585,19 @@ function ProblemCard({
         )}
         {(rest.length > 0 || all) && (
           <button
-            className={`button block ${p.needs_action ? "" : "primary"}`}
+            className={`button ${p.needs_action ? "" : "primary"}`}
             aria-expanded={all}
             onClick={() => setAll(!all)}
           >
-            {all ? "Show fewer" : "See everyone affected"}
+            {all
+              ? "Show fewer"
+              : everyone
+                ? `See all ${everyone} affected`
+                : "See what is affected"}
           </button>
         )}
+        {alert}
       </div>
-      {alert}
     </Card>
   );
 }
@@ -567,20 +611,23 @@ function RefusedCard({ id, rejection }: { id: string; rejection: Rejection }) {
   return (
     <Card
       id={id}
-      tone="amber"
-      icon="refused"
-      title={`${n} ${name} ${n === 1 ? "request was" : "requests were"} not saved`}
+      tone="red"
+      icon="cross"
+      title={`${n} ${name} ${n === 1 ? "request" : "requests"} rejected`}
+      state="Not saved"
     >
       <p>
         {reason === "bad_signature" ? (
           <>
-            The signature was wrong. Check the {name} secret, then{" "}
+            The signature did not match. Check the {name} secret, then{" "}
             {source === "shopify"
               ? "see how to get the data back."
               : `ask ${name} to send again.`}
           </>
         ) : reason === "too_large" ? (
-          "They were larger than 512 KB, the most Latch accepts."
+          `${n === 1 ? "It was" : "They were"} larger than 512 KB, the most Latch accepts.`
+        ) : n === 1 ? (
+          "It was not readable text."
         ) : (
           "They were not readable text."
         )}
@@ -589,7 +636,7 @@ function RefusedCard({ id, rejection }: { id: string; rejection: Rejection }) {
         In the last 24 hours, most recently at {time(rejection.latest)}.
       </p>
       <Link className="more" to={`/recovery#${anchor}`}>
-        Show me how
+        How to get {n === 1 ? "it" : "them"} back
       </Link>
     </Card>
   );
@@ -605,7 +652,7 @@ function PausedCard({
   onChange: () => void;
 }) {
   return (
-    <Card id={id} tone="amber" icon="paused" title={`${app.name} is paused`}>
+    <Card id={id} tone="amber" icon="pause" title={app.name} state="Paused">
       <p>
         {app.waiting
           ? `${count(app.waiting, "event is", "events are")} saved and waiting.`
@@ -654,6 +701,7 @@ function Overview({
       <ProblemCard
         key={item.id}
         item={item}
+        now={data.now}
         alert={alertFor(item.problem.id)}
         onChange={reload}
         onDenied={onDenied}
@@ -670,24 +718,29 @@ function Overview({
     .filter((d) => d.kind === "simulator")
     .map((d) => shortName(d.name));
 
+  const apps = <AppsNow home={data} items={items} />;
+
   return (
     <>
-      <Headline title={title} after={<AppsNow home={data} items={items} />}>
-        {text}
-      </Headline>
+      <Headline title={title}>{text}</Headline>
       {lookup}
       {error && <Failed error={error} retry={reload} stale />}
-      {items.length > 0 && (
-        <div className={`cards ${main.length && side.length ? "split" : ""}`}>
+      {items.length > 0 ? (
+        <div className={`cards ${main.length ? "split" : ""}`}>
           {main.length > 0 && <div>{main.map(card)}</div>}
-          {side.length > 0 && <div>{side.map(card)}</div>}
+          <div>
+            {side.map(card)}
+            {apps}
+          </div>
         </div>
-      )}
-      {items.length === 0 && (
-        <p className="muted">
-          Expected something that is not here? The{" "}
-          <Link to="/recovery">recovery guide</Link> says how to get it back.
-        </p>
+      ) : (
+        <>
+          {apps}
+          <p className="muted">
+            Expected something that is not here? The{" "}
+            <Link to="/recovery">recovery guide</Link> says how to get it back.
+          </p>
+        </>
       )}
       <AlertHistory alerts={data.alerts} channel={data.alert_channel} />
       {practice.length > 0 && (
@@ -712,36 +765,24 @@ function Found({
   lookup: ReactNode;
   onDenied: () => void;
 }) {
-  const { data, error, reload } = useResource<EventList>(
-    `/events?customer=${encodeURIComponent(term)}`,
-    15_000,
-    onDenied,
-  );
   return (
     <>
       <BackHome />
-      <Headline title={term}>
-        {data &&
-          (data.events.length === 0
-            ? "No saved event names this customer. Check the exact email or ID."
-            : `${count(data.events.length, "event")}${data.next ? ", the latest shown" : ""}, newest first.`)}
-      </Headline>
+      <Headline title={term}>Events that name this customer.</Headline>
       {lookup}
-      {error && <Failed error={error} retry={reload} stale={!!data} />}
-      {!data && !error && <Loading label="Looking up the customer" />}
-      {data && data.events.length === 0 && (
-        <p>
-          If Latch may not have received it, follow the{" "}
-          <Link to="/recovery">recovery guide</Link>.
-        </p>
-      )}
-      {data && data.events.length > 0 && (
-        <ul className="panel rows">
-          {data.events.map((e) => (
-            <EventRow key={e.id} event={e} when={time(e.received_at)} />
-          ))}
-        </ul>
-      )}
+      <EventPages
+        key={term}
+        query={`customer=${encodeURIComponent(term)}`}
+        everyMs={15_000}
+        onDenied={onDenied}
+        empty={
+          <p className="panel">
+            No saved event names this customer. Check the exact email or ID. If
+            Latch may not have received it, follow the{" "}
+            <Link to="/recovery">recovery guide</Link>.
+          </p>
+        }
+      />
     </>
   );
 }

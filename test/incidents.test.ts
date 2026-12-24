@@ -238,19 +238,19 @@ describe("finding what happened", () => {
     expect(await find(customer.slice(0, -1))).toBe(0);
   });
 
-  it("filters by status and destination, 50 to a page", async () => {
+  it("filters by status and destination, 10 to a page", async () => {
     const source = await addSource();
     const destination = await addDestination([source], "ok");
-    for (let i = 0; i < 55; i++) await emit(source);
+    for (let i = 0; i < 15; i++) await emit(source);
     await until(all(destination, "succeeded"));
     const first = await eventsFor(`destination=${destination}&status=sent`);
     const rest = await eventsFor(
       `destination=${destination}&before=${first.next}`,
     );
-    expect([first.events.length, rest.events.length]).toEqual([50, 5]);
+    expect([first.events.length, rest.events.length]).toEqual([10, 5]);
     expect(
       new Set([...first.events, ...rest.events].map((e) => e.id)).size,
-    ).toBe(55);
+    ).toBe(15);
   });
 
   it("puts each problem on the home screen with who it affects", async () => {

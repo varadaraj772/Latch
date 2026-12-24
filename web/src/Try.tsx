@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ApiError, api, type Practice, type SampleSent } from "./api";
 import { Failed, Link, Loading, count, time, useResource } from "./ui";
-import { Status, sourceName } from "./words";
+import { Circle, Status, sourceName } from "./words";
 
 type App = Practice["apps"][number];
 const PROVIDERS = ["stripe", "shopify", "github"] as const;
@@ -72,67 +72,71 @@ function Send({
   const none = samples?.left === 0;
 
   return (
-    <section className="panel" aria-labelledby="send">
-      <h2 id="send">1. Send events</h2>
-      <p>Made-up payments, orders and pushes, signed like real ones.</p>
-      <div className="actions send">
-        <button
-          className="button primary"
-          disabled={busy || none}
-          onClick={() => void send(1)}
-        >
-          Send 1 event
-        </button>
-        <button
-          className="button primary"
-          disabled={busy || none}
-          onClick={() => void send(100)}
-        >
-          Send 100 events
-        </button>
-      </div>
-      <p className="result" role="status">
-        {!run ? (
-          none && (
-            <Status icon="alert" tone="amber">
-              Today’s {samples.cap} sample events are used up. You can send more
-              after {time(samples.resets_at)}. Real webhooks are not affected.
+    <section className="panel step" aria-labelledby="send">
+      <Circle tone="ink">1</Circle>
+      <div className="body">
+        <h2 id="send">Send events</h2>
+        <p>Made-up payments, orders and code pushes, signed like real ones.</p>
+        <div className="actions send">
+          <button
+            className="button primary"
+            disabled={busy || none}
+            onClick={() => void send(1)}
+          >
+            Send 1 event
+          </button>
+          <button
+            className="button primary"
+            disabled={busy || none}
+            onClick={() => void send(100)}
+          >
+            Send 100 events
+          </button>
+        </div>
+        <p className="result" role="status">
+          {!run ? (
+            none && (
+              <Status icon="alert" tone="amber">
+                Today’s {samples.cap} sample events are used up. You can send
+                more after {time(samples.resets_at)}. Real webhooks are not
+                affected.
+              </Status>
+            )
+          ) : run.only ? (
+            <>
+              <Status icon="check" tone="green">
+                Latch saved a {what[run.only.provider]} about {run.only.about}.
+              </Status>{" "}
+              <Link to={`/events/${run.only.id}`}>See what happened to it</Link>
+            </>
+          ) : busy ? (
+            <Status icon="clock" tone="grey">
+              Sending: Latch has saved {run.accepted} of {run.total}
             </Status>
-          )
-        ) : run.only ? (
-          <>
-            <Status icon="working" tone="green">
-              Latch saved a {what[run.only.provider]} about {run.only.about}.
-            </Status>{" "}
-            <Link to={`/events/${run.only.id}`}>See what happened to it</Link>
-          </>
-        ) : busy ? (
-          <Status icon="waiting" tone="grey">
-            Sending: Latch has saved {run.accepted} of {run.total}
-          </Status>
-        ) : run.limited ? (
-          <Status icon="alert" tone="amber">
-            Latch saved {run.accepted} of {run.total}. {run.problem}
-          </Status>
-        ) : run.failed ? (
-          <Status icon="alert" tone="amber">
-            Latch saved {run.accepted} of {run.total}.{" "}
-            {count(run.failed, "was", "were")} not sent: {run.problem}
-          </Status>
-        ) : (
-          <Status icon="working" tone="green">
-            Latch saved all {run.accepted} in {run.seconds!.toFixed(1)} seconds.
-          </Status>
-        )}
-      </p>
+          ) : run.limited ? (
+            <Status icon="alert" tone="amber">
+              Latch saved {run.accepted} of {run.total}. {run.problem}
+            </Status>
+          ) : run.failed ? (
+            <Status icon="alert" tone="amber">
+              Latch saved {run.accepted} of {run.total}.{" "}
+              {count(run.failed, "was", "were")} not sent: {run.problem}
+            </Status>
+          ) : (
+            <Status icon="check" tone="green">
+              Saved all {run.accepted} in {run.seconds!.toFixed(1)} seconds.
+            </Status>
+          )}
+        </p>
+      </div>
     </section>
   );
 }
 
 const MODES = [
-  { mode: "ok", label: "Succeeds" },
+  { mode: "ok", label: "Works" },
   { mode: "fail", label: "Fails" },
-  { mode: "slow", label: "Is slow" },
+  { mode: "slow", label: "Slow" },
 ] as const;
 
 /** What to expect next, in a sentence. */
@@ -169,18 +173,18 @@ function AppCard({ app, onChange }: { app: App; onChange: () => void }) {
   const gets = app.gets?.split(",").map(sourceName).join(", ");
 
   return (
-    <li className="panel">
+    <li className="well">
       <h3>{app.name}</h3>
       <p className="muted">
         {gets ? `Gets events from ${gets}` : "Gets no events"}
       </p>
       <fieldset disabled={busy}>
-        <legend>When an event reaches it, it</legend>
+        <legend className="sr-only">What {app.name} does with an event</legend>
         <div className="segments">
           {MODES.map(({ mode, label }) => (
             <button
               key={mode}
-              className={`segment ${mode}`}
+              className="segment"
               aria-pressed={app.mode === mode}
               onClick={() =>
                 void change(`/destinations/${app.id}/behaviour`, { mode })
@@ -193,7 +197,7 @@ function AppCard({ app, onChange }: { app: App; onChange: () => void }) {
       </fieldset>
       {app.paused ? (
         <>
-          <Status icon="paused" tone="amber">
+          <Status icon="pause" tone="amber">
             Paused
           </Status>
           <button
@@ -222,7 +226,6 @@ function AppCard({ app, onChange }: { app: App; onChange: () => void }) {
           <dd>{app.not_sent}</dd>
         </div>
       </dl>
-      <p className="muted">Events from the last hour.</p>
       {error && (
         <p className="red" role="alert">
           {error}
@@ -243,35 +246,43 @@ export function TryScreen({ onDenied }: { onDenied: () => void }) {
       <div className="headline">
         <h1 tabIndex={-1}>Try it</h1>
         <p>
-          Send made-up events to practice apps, break them, and see what Latch
-          does. No server of your own needed.
+          Send made-up events and break the practice apps. No server needed.
         </p>
       </div>
       <Send samples={data?.samples} onSent={reload} />
-      <h2 className="step">2. Make an app fail, then bring it back</h2>
-      {error && <Failed error={error} retry={reload} stale={!!data} />}
-      {!data && !error && <Loading label="Loading the practice apps" />}
-      {data && (
-        <ul className="practice-apps">
-          {data.apps.map((app) => (
-            <AppCard key={app.id} app={app} onChange={reload} />
-          ))}
-        </ul>
-      )}
-      <section className="panel" aria-labelledby="look">
-        <h2 id="look">3. See what Latch tells you</h2>
-        <p>Home names the failing app, who is affected and what to do.</p>
-        <p className="muted">
-          A practice app you break here runs on a short clock: Latch reports the
-          problem after 1 minute (15 for a real app) and stops trying after 5
-          minutes (24 hours). Once it works again, Latch tries at once. For a
-          real app it notices within 5 minutes.
-        </p>
-        <p>
-          <Link className="button home" to="/">
-            Go to home
-          </Link>
-        </p>
+      <section className="panel step" aria-labelledby="break">
+        <Circle tone="ink">2</Circle>
+        <div className="body">
+          <h2 id="break">Make an app fail, then fix it</h2>
+          {error && <Failed error={error} retry={reload} stale={!!data} />}
+          {!data && !error && <Loading label="Loading the practice apps" />}
+          {data && (
+            <ul className="practice-apps">
+              {data.apps.map((app) => (
+                <AppCard key={app.id} app={app} onChange={reload} />
+              ))}
+            </ul>
+          )}
+          <p className="muted">Counts are for the last hour.</p>
+        </div>
+      </section>
+      <section className="panel step" aria-labelledby="look">
+        <Circle tone="ink">3</Circle>
+        <div className="body">
+          <h2 id="look">See what Latch tells you</h2>
+          <p>Home names the failing app, who is affected and what to do.</p>
+          <p className="muted">
+            A practice app you break here runs on a short clock: Latch reports
+            the problem after 1 minute (15 for a real app) and stops trying
+            after 5 minutes (24 hours). Once it works again, Latch tries at
+            once. For a real app it notices within 5 minutes.
+          </p>
+          <p>
+            <Link className="button" to="/">
+              Go to home
+            </Link>
+          </p>
+        </div>
       </section>
     </>
   );
