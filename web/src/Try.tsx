@@ -273,9 +273,9 @@ export function TryScreen({ onDenied }: { onDenied: () => void }) {
           <p>Home names the failing app, who is affected and what to do.</p>
           <p className="muted">
             A practice app you break here runs on a short clock: Latch reports
-            the problem after 1 minute (15 for a real app) and stops trying
-            after 5 minutes (24 hours). Once it works again, Latch tries at
-            once. For a real app it notices within 5 minutes.
+            the problem after 1 minute (15 for a real app) and gives up after 5
+            minutes (24 hours). Once it works again, Latch tries at once. For a
+            real app it notices within 5 minutes.
           </p>
           <p>
             <Link className="button" to="/">
