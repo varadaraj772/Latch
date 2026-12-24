@@ -269,3 +269,7 @@ Added at the PO's request, after the features had been closed. The cron records 
 - **It says "may be missing"**, never that something is lost or all is back. A late cron is not proof that receiving stopped.
 - **Stripe is checked automatically only with a real key**, to count, never to import. Practice mode never runs by itself, and the link from the notice does not pre-select it.
 - **Not covered:** receiving that fails while the cron still runs.
+
+## Alert wording (2026-12-24)
+
+PO asked for messages that can be scanned: one fact per line, no "Latch:" prefix, singular and plural right. A line that does not apply is left out, and "may be missing" stays. An alert is "sent"; "delivered" is kept for events. In the app the address reads "Open in Latch". Messages already saved keep their old words.

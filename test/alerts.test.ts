@@ -25,7 +25,7 @@ describe("the alert as the app shows it", () => {
     const sent = await record(app);
     expect(sent.alert).toMatchObject({ state: "sent", reason: null });
     expect(sent.alert.sent_at).toBeGreaterThan(0);
-    expect(sent.alert.text).toContain(`Latch: ${app}`);
+    expect(sent.alert.text).toContain(`${app} is failing`);
     expect(sent.all_clear).toBeNull();
 
     await env.DB.prepare(
@@ -38,7 +38,7 @@ describe("the alert as the app shows it", () => {
     expect(over.resolved_at).toBeGreaterThan(0);
     expect(over.all_clear).toMatchObject({ state: "sent" });
     expect(over.all_clear!.sent_at).toBeGreaterThan(0);
-    expect(over.all_clear!.text).toContain("is receiving again");
+    expect(over.all_clear!.text).toContain("is working again");
 
     const home = await (await api("/home")).json<Home>();
     expect(home.alert_channel).toBe(true);

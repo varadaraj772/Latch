@@ -77,11 +77,12 @@ export function clock(env: Env, at: number, withDay = false) {
 
 export const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
 
-/** Short enough to read on a lock screen: what broke, how much, what Latch is doing, what to do. */
+/** Short enough to read on a lock screen, one fact to a line. The link goes under it. */
 async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   const facts = (await env.DB.prepare(
     `SELECT COUNT(*) AS affected,
             SUM(status IN ('pending', 'in_flight')) AS held,
+            SUM(status = 'dead' AND recovered_at IS NULL) AS failed,
             MIN(CASE WHEN status IN ('pending', 'in_flight') THEN created_at END) AS oldest,
             (SELECT a.outcome || ':' || COALESCE(a.http_status, '') FROM attempts a
              JOIN deliveries d ON d.id = a.delivery_id
@@ -93,40 +94,57 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
     .first<{
       affected: number;
       held: number | null;
+      failed: number | null;
       oldest: number | null;
       last: string | null;
     }>())!;
-  const { affected, held, oldest, last } = facts;
+  const { affected, oldest, last } = facts;
+  const held = facts.held ?? 0;
+  const failed = facts.failed ?? 0;
 
-  if (kind === "resolved") {
-    const all =
-      affected === 1
-        ? "The 1 event affected is"
-        : `All ${events(affected)} affected are`;
-    return `Latch: ${due.name} is receiving again. ${all} delivered. Nothing to do.`;
-  }
+  if (kind === "resolved")
+    return lines(
+      `${due.name} is working again`,
+      affected > 0 && `${events(affected)} delivered`,
+      "Nothing to do.",
+    );
 
   const [outcome, status] = (last ?? "").split(":");
-  if (due.failing_since === null) {
-    return (
-      `Latch: ${due.name} rejected ${events(affected)}${status ? ` (${status})` : ""}. ` +
-      `Failed: Latch gave up. Check the app, then send ${affected === 1 ? "it" : "them"} again.`
+  const gaveUp = failed > 0 && `${events(failed)} failed: Latch gave up`;
+  if (due.failing_since === null)
+    return lines(
+      `${due.name} rejected ${events(affected)}`,
+      status ? `Error ${status}` : false,
+      gaveUp,
+      `Check the app, then send ${affected === 1 ? "it" : "them"} again.`,
     );
-  }
   const how =
     outcome === "http_error"
-      ? `has answered ${status}`
+      ? `Error ${status}`
       : outcome === "timeout"
-        ? "has not answered"
-        : "has been unreachable";
-  const one = affected === 1;
-  const keeping =
-    held && oldest !== null
-      ? `Waiting: Latch is keeping ${one ? "it" : "them, the oldest"} until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}. ` +
-        `Fix the app and ${one ? "it is" : "they are"} delivered.`
-      : `Failed: Latch gave up. Fix the app, then send ${one ? "it" : "them"} again.`;
-  return `Latch: ${due.name} ${how} since ${clock(env, due.failing_since)}. ${events(affected)} affected. ${keeping}`;
+        ? "No answer"
+        : "Cannot be reached";
+  const waiting =
+    held > 0 &&
+    oldest !== null &&
+    `${events(held)} waiting, kept until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}`;
+  const next = waiting
+    ? `Fix the app and ${held === 1 ? "it" : "they"} will be delivered.`
+    : failed > 0
+      ? `Fix the app, then send ${failed === 1 ? "it" : "them"} again.`
+      : "Fix the app.";
+  return lines(
+    `${due.name} is failing`,
+    `${how} since ${clock(env, due.failing_since)}`,
+    waiting,
+    gaveUp,
+    next,
+  );
 }
+
+/** A fact that does not apply is left out. */
+export const lines = (...facts: (string | false)[]) =>
+  facts.filter(Boolean).join("\n");
 
 /** One try at the alert channel, and how long to leave it if it failed. */
 export async function post(env: Env, text: string, tries: number) {

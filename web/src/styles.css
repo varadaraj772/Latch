@@ -764,14 +764,47 @@ dialog p {
 .message {
   margin-top: 12px;
 }
-.message pre {
-  font-family: inherit;
+.words {
+  margin-top: 10px;
+  padding: 14px;
+  background: var(--page);
+  border-radius: 16px;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.words a {
+  display: inline-block;
+  margin-top: 6px;
+  font-weight: 700;
 }
 .history {
   margin-top: 20px;
   padding-block: 12px;
+}
+/* Our own arrow, of a known width, so what opens can line up with the title. */
+.history > summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  list-style: none;
+}
+.history > summary::-webkit-details-marker {
+  display: none;
+}
+.history > summary::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  clip-path: polygon(15% 0, 100% 50%, 15% 100%);
+}
+.history[open] > summary::before {
+  transform: rotate(90deg);
+}
+.history ul {
+  padding-left: 24px;
 }
 .history li {
   padding: 16px 0;

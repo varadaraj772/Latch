@@ -1,8 +1,23 @@
 /** The messages Latch sent to her alert channel: when, or why not, and exactly what they said. */
 import { useEffect } from "react";
 import type { AlertRecord, Message } from "./api";
-import { time } from "./ui";
+import { Link, time } from "./ui";
 import { Status } from "./words";
+
+/** The message as it was sent, except that its address becomes a link. */
+function Words({ text }: { text: string }) {
+  // Older messages are one line and the address; they read the same way.
+  const all = text.split("\n");
+  const address = /^https?:\/\//.test(all.at(-1)!) ? all.pop()! : null;
+  return (
+    <div className="words">
+      {all.map((line, i) => (
+        <p key={i}>{line}</p>
+      ))}
+      {address && <Link to={new URL(address).pathname}>Open in Latch</Link>}
+    </div>
+  );
+}
 
 function Sent({
   what,
@@ -22,7 +37,7 @@ function Sent({
     <div className="message">
       {state === "sent" ? (
         <Status icon="check" tone="green">
-          {what} delivered {sent_at ? `at ${time(sent_at)} ` : ""}to {to}
+          {what} sent {sent_at ? `at ${time(sent_at)} ` : ""}to {to}
         </Status>
       ) : state === "failed" ? (
         <Status icon="cross" tone="red">
@@ -30,7 +45,7 @@ function Sent({
         </Status>
       ) : state === "skipped" ? (
         <Status icon="alert" tone="amber">
-          {what} not needed: the problem was over before it could be delivered
+          {what} not needed: the problem was over before it could be sent
           {reason ? `, because ${reason}` : ""}.
         </Status>
       ) : (
@@ -38,10 +53,10 @@ function Sent({
           {what} waiting
           {reason
             ? `: ${reason}. Latch tries again at ${time(next_try_at!)} (${tries} of ${max_tries} tries used).`
-            : ". Latch delivers it within a minute."}
+            : ". Latch sends it within a minute."}
         </Status>
       )}
-      {text && <pre>{text}</pre>}
+      {text && <Words text={text} />}
     </div>
   );
 }
@@ -65,7 +80,7 @@ function Messages({
 
 const brief = ({ state, sent_at }: Message) =>
   state === "sent"
-    ? `Alert delivered${sent_at ? ` at ${time(sent_at)}` : ""}`
+    ? `Alert sent${sent_at ? ` at ${time(sent_at)}` : ""}`
     : state === "waiting"
       ? "Alert waiting"
       : state === "failed"
@@ -108,7 +123,7 @@ export function AlertHistory({
   return (
     <details className="panel history" open={!!linked || undefined}>
       <summary>
-        Alerts Latch has delivered or tried to deliver ({alerts.length})
+        Alerts Latch has sent or tried to send ({alerts.length})
       </summary>
       <ul>
         {alerts.map((record) => (

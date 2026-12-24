@@ -143,20 +143,63 @@ describe("incidents and alerts", () => {
     const about = async () =>
       (await sentAlerts()).filter((text) => text.includes(open!.id));
 
+    const link = `https://[^\\n]+/incidents/${open!.id}`;
+    const until3 = "kept until \\w{3},? \\d\\d:\\d\\d";
     expect((await about())[0]).toMatch(
       new RegExp(
-        `^Latch: ${destination} has answered 500 since \\d\\d:\\d\\d\\. 3 events affected\\. ` +
-          "Waiting: Latch is keeping them, the oldest until \\w{3},? \\d\\d:\\d\\d\\. Fix the app and they are delivered\\.",
+        `^${destination} is failing\nError 500 since \\d\\d:\\d\\d\n` +
+          `3 events waiting, ${until3}\nFix the app and they will be delivered\\.\n${link}$`,
       ),
     );
     await setMode(destination, "ok");
     await probe(destination, 1);
     await until(async () => (await about()).length === 2);
-    expect((await about())[1]).toContain(
-      "is receiving again. All 3 events affected are delivered.",
+    expect((await about())[1]).toMatch(
+      new RegExp(
+        `^${destination} is working again\n3 events delivered\nNothing to do\\.\n${link}$`,
+      ),
     );
     await sweep(env);
     expect(await about()).toHaveLength(2);
+  });
+
+  it("speaks of one event as one", async () => {
+    const { destination } = await outage(1, "standard");
+    await age(destination, 20 * 60_000);
+    await probe(destination, 1);
+    const [open] = await incidentsFor(destination);
+    const about = async () =>
+      (await sentAlerts()).filter((text) => text.includes(open!.id));
+
+    expect((await about())[0]).toContain("\n1 event waiting, kept until ");
+    expect((await about())[0]).toContain(
+      "\nFix the app and it will be delivered.\n",
+    );
+    await setMode(destination, "ok");
+    await probe(destination, 1);
+    await until(async () => (await about()).length === 2);
+    expect((await about())[1]).toContain("\n1 event delivered\n");
+  });
+
+  it("says when Latch has already given up", async () => {
+    const { destination } = await outage(2, "standard");
+    await env.DB.prepare(
+      "UPDATE deliveries SET status = 'dead', completed_at = ? WHERE destination_id = ?",
+    )
+      .bind(Date.now(), destination)
+      .run();
+    await env.DB.prepare(
+      "UPDATE destinations SET failing_since = NULL WHERE id = ?",
+    )
+      .bind(destination)
+      .run();
+    await reconcile(env, destination);
+    const [open] = await incidentsFor(destination);
+    const [text] = (await sentAlerts()).filter((t) => t.includes(open!.id));
+    expect(text).toContain(
+      `${destination} rejected 2 events\nError 500\n2 events failed: Latch gave up\n` +
+        "Check the app, then send them again.\n",
+    );
   });
 
   it("resolves by itself when the destination comes back", async () => {
