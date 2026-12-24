@@ -116,6 +116,29 @@ dialog p { margin-top: 12px; }
 .history li { padding: 16px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
 .history small { display: block; color: var(--muted); font-size: 14px; }
 
+/* Apps and sources */
+.setup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.setup section > h2 { margin-bottom: 12px; }
+.setup .rows li { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 14px 0; }
+.setup .rows li > span:first-child { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.setup .rows b { display: block; }
+.setup .rows summary { padding: 8px 0 0; font-weight: 400; text-decoration: underline; }
+.add { padding-block: 10px; }
+.add form { display: grid; gap: 14px; padding: 8px 0; }
+.add form p, .add fieldset { margin: 0; }
+.add .button { justify-self: start; }
+.field { display: grid; gap: 4px; font-weight: 600; }
+.field input, .field select { width: 100%; font-weight: 400; }
+select { min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; }
+.field small { font-weight: 400; color: var(--muted); }
+.check { display: flex; gap: 10px; align-items: center; min-height: 36px; }
+.check input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
+.copy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.copy code { flex: 1 1 240px; min-width: 0; padding: 10px; background: var(--page); border-radius: 8px; }
+.once { border-color: var(--ink); margin-bottom: 24px; }
+.once .button.primary { margin-top: 16px; }
+.setup .panel + .panel { margin-top: 16px; }
+
 /* Try it */
 h3 { margin: 0; font-size: 19px; }
 .panel > h2 + p { margin-top: 8px; }
@@ -153,6 +176,7 @@ section.panel > p { margin-top: 10px; }
   .lookup { position: static; max-width: none; margin-bottom: 16px; }
   .narrow { display: inline; }
   .cards.split { display: block; }
+  .setup { grid-template-columns: minmax(0, 1fr); }
   .card { padding: 18px; }
   .card h2 { font-size: 20px; }
   .actions .block, .actions.send .button, .cards:not(.split) .card > .block { width: 100%; }

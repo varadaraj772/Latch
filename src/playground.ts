@@ -90,20 +90,14 @@ export async function sendSample(
     .bind(provider satisfies Provider)
     .first<Source>();
   if (!source) return { error: `There is no ${provider} source to send from` };
-  // Made-up payments must never reach a real app.
-  const real = await env.DB.prepare(
-    "SELECT 1 FROM routes r JOIN destinations d ON d.id = r.destination_id WHERE r.source_id = ? AND d.kind <> 'simulator' LIMIT 1",
-  )
-    .bind(source.id)
-    .first();
-  if (real) return { error: `${provider} events go to a real app, so no samples are sent` };
   const secret = source.secret ?? (source.secret_name ? env[source.secret_name] : null);
   if (typeof secret !== "string" || !secret) return { error: `The ${provider} source has no signing secret` };
 
   const now = Date.now();
   if (!(await takeSample(env.DB, dailyCap(env), now))) return { error: usedUp(env, now), limit: true };
   const { type, about, headers, body } = await sample(provider, secret, now);
-  const result = await accept(env, waitUntil, source, new Headers(headers), new TextEncoder().encode(body), now);
+  // The last argument: made-up payments must never reach a real app.
+  const result = await accept(env, waitUntil, source, new Headers(headers), new TextEncoder().encode(body), now, true);
   if (result.status !== 202) return { error: "Latch did not accept the sample" };
   return { id: result.body.id!, provider, type, about, apps: result.body.deliveries! };
 }

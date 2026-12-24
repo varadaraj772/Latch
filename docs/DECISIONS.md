@@ -205,3 +205,14 @@ Added by the AI: when nothing needs attention, apps that are retrying or have ne
 
 - **500 sample events a day** (PO asked for a cap; the number is the AI's). By the earlier measurement, about 1,300 events a day at three apps fit the free plan's writes, so samples can use under half. Counted in D1 in one statement; resets at midnight UTC with the plan's own allowance. Real webhooks are not limited.
 - **Alerts are shown** on the problem's card and in a folded list at the bottom of home, so they can be read after the app recovers. No separate incident screen. The exact stored text is shown; the AI reworded new messages to drop "holding" and "replay".
+
+## Adding apps and sources (2026-12-24)
+
+One screen, "Setup", for both. PO's asks: a generic signed source, unsafe app addresses blocked, secrets shown once. The AI's choices within that:
+
+- **Addresses:** https on the standard port, a public domain name, no user name or password, not Latch itself. Cloudflare already refuses fetches to private addresses ([docs](https://developers.cloudflare.com/workers/runtime-apis/fetch/)); `global_fetch_strictly_public` is *not* what does that. A public name that points somewhere private is left to the platform.
+- **Sample events now go only to practice apps.** Before, samples were refused once any real app received that sender, which would have broken Try it.
+- **Limits:** 10 apps and 10 sources, for the free plan's writes.
+- **Pause and resume** are on the screen, as there is no delete.
+- **Not built:** editing or removing an app or source.
+- The address a source sends to stays visible (she needs it to set the service up); signing secrets do not.

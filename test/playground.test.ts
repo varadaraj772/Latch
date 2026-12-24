@@ -51,13 +51,16 @@ describe("playground", () => {
   it("never sends made-up events to a real app", async () => {
     const source = await addSource("github");
     await env.DB.prepare("UPDATE sources SET id = '0-real' WHERE id = ?").bind(source.id).run();
-    const app = await addDestination([], "ok");
+    const real = await addDestination([], "ok");
+    const pretend = await addDestination([], "ok");
     await env.DB.batch([
-      env.DB.prepare("UPDATE destinations SET kind = 'http', url = 'https://real.example/hook' WHERE id = ?").bind(app),
-      env.DB.prepare("INSERT INTO routes (source_id, destination_id) VALUES ('0-real', ?)").bind(app),
+      env.DB.prepare("UPDATE destinations SET kind = 'http', url = 'https://real.example/hook' WHERE id = ?").bind(real),
+      env.DB.prepare("INSERT INTO routes (source_id, destination_id) VALUES ('0-real', ?), ('0-real', ?)").bind(real, pretend),
     ]);
-    expect((await api("/playground/events", { provider: "github" })).status).toBe(409);
-    expect((await api(`/destinations/${app}/behaviour`, { mode: "fail" })).status).toBe(404);
+    expect((await api("/playground/events", { provider: "github" })).status).toBe(202);
+    expect(await deliveries(pretend)).toHaveLength(1);
+    expect(await deliveries(real)).toHaveLength(0);
+    expect((await api(`/destinations/${real}/behaviour`, { mode: "fail" })).status).toBe(404);
   });
 
   it("stops at the daily limit, says when it starts again, and still takes real webhooks", async () => {

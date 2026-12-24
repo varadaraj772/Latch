@@ -10,6 +10,7 @@ import { api, forgetKey, saveKey, savedKey, takeKeyFromLink } from "./api";
 import { EventScreen } from "./EventScreen";
 import { HomeScreen } from "./Home";
 import { RecoveryScreen } from "./Recovery";
+import { SetupScreen } from "./Setup";
 import { TryScreen } from "./Try";
 import { ConfirmButton, Link } from "./ui";
 import "@fontsource/ibm-plex-sans/latin-400.css";
@@ -85,6 +86,9 @@ function Header({ current, onSignOut }: { current: string; onSignOut?: () => voi
         <Link to="/try" current={current === "/try"}>
           Try it
         </Link>
+        <Link to="/setup" current={current === "/setup"}>
+          Setup
+        </Link>
         <Link to="/recovery" current={current === "/recovery"}>
           Recovery guide
         </Link>
@@ -137,6 +141,8 @@ function App() {
           <RecoveryScreen />
         ) : pathname === "/try" ? (
           <TryScreen onDenied={signOut} />
+        ) : pathname === "/setup" ? (
+          <SetupScreen onDenied={signOut} />
         ) : eventId ? (
           <EventScreen id={eventId} onDenied={signOut} />
         ) : (

@@ -58,6 +58,8 @@ export async function accept(
   headers: Headers,
   bytes: Uint8Array | null,
   now: number,
+  /** Made-up events: deliver to Latch's own practice apps only. */
+  practiceOnly = false,
 ): Promise<Result> {
   const reject = async (reason: string, status: 401 | 413 | 415, message: string): Promise<Result> => {
     await env.DB.prepare(
@@ -104,8 +106,9 @@ export async function accept(
       `INSERT INTO deliveries (id, event_id, destination_id, status, next_attempt_at, created_at)
        SELECT lower(hex(randomblob(16))), ?1, destination_id, 'pending', ?2, ?2 FROM routes
        WHERE source_id = ?3 AND EXISTS (SELECT 1 FROM events WHERE id = ?1)
+         AND (?4 = 0 OR destination_id IN (SELECT id FROM destinations WHERE kind = 'simulator'))
        RETURNING destination_id`,
-    ).bind(eventId, now, source.id),
+    ).bind(eventId, now, source.id, practiceOnly ? 1 : 0),
     env.DB.prepare(
       `UPDATE events SET duplicate_count = duplicate_count + 1
        WHERE source_id = ? AND provider_event_id = ? AND id <> ? RETURNING id`,

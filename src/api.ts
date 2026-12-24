@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Env } from "./env";
 import { SAMPLE_PROVIDERS, behave, practice, sendSample } from "./playground";
 import * as queries from "./queries";
+import { setup } from "./setup";
 import { REPLAY_LIMIT, replayDelivery, replayIncident } from "./replay";
 import { wake } from "./wake";
 
@@ -19,6 +20,8 @@ api.use("*", async (c, next) => {
   await next();
   return;
 });
+
+api.route("/setup", setup);
 
 const filters = z.object({
   customer: z.string().max(200).optional(),

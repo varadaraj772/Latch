@@ -52,7 +52,8 @@ export async function verify(
     }
     case "generic": {
       if (!config) return false;
-      return verifyHmac(secret, body, headers.get(config.signatureHeader) ?? "", config.encoding);
+      // Many services write the algorithm first, as GitHub does.
+      return verifyHmac(secret, body, (headers.get(config.signatureHeader) ?? "").replace(/^sha256=/, ""), config.encoding);
     }
   }
 }

@@ -205,3 +205,34 @@ export interface SampleSent {
   /** How many apps it is being sent to. */
   apps: number;
 }
+
+/** GET /api/setup. No secrets. */
+export interface Setup {
+  /** Most apps, and most sources, that can be added. */
+  limit: number;
+  apps: {
+    id: string;
+    name: string;
+    kind: "http" | "simulator";
+    /** Without its query string; null for a practice app. */
+    url: string | null;
+    paused: number;
+    /** Names of its sources, comma separated. */
+    sources: string | null;
+  }[];
+  sources: {
+    id: string;
+    name: string;
+    provider: string;
+    ingest_url: string;
+    apps: string | null;
+  }[];
+}
+
+/** POST /api/setup/apps and /sources: the only time a secret is sent. */
+export interface Created {
+  name: string;
+  /** Null when she supplied the secret herself. */
+  secret: string | null;
+  ingest_url: string | null;
+}
