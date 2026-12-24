@@ -287,8 +287,9 @@ text stays.
 - No ordering guarantee.
 - Bulk replay is not paced.
 - Latch cannot detect its own downtime.
-- "Check Stripe for missed events" follows Stripe's documented API but has not been
-  run against a real Stripe account.
+- "Check Stripe for missed events" has been run only against a Stripe CLI sandbox
+  with `stripe trigger` events, not a live account or a large window. The sandbox
+  key expires.
 
 ## 11. Comparable products
 

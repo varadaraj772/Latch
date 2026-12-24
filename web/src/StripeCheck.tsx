@@ -145,8 +145,9 @@ export function StripeCheckScreen({ onDenied }: { onDenied: () => void }) {
         <h1 tabIndex={-1}>Check Stripe for missed events</h1>
         <p>Nothing is imported until you say so.</p>
         <p className="untested">
-          This follows Stripe’s documented API but has not been run against a
-          real Stripe account. Practice mode works from start to finish.
+          Tested in a Stripe command-line sandbox, with events made by{" "}
+          <code>stripe trigger</code>: not on a live account or over a large
+          window. A sandbox key expires, and the check then needs a new one.
         </p>
       </div>
 

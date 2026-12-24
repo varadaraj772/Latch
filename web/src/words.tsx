@@ -96,6 +96,8 @@ const TYPES: Record<string, string> = {
   "payment_intent.payment_failed": "Payment failed",
   "charge.succeeded": "Charge succeeded",
   "charge.refunded": "Charge refunded",
+  "charge.updated": "Charge updated",
+  "payment_intent.created": "Payment created",
   "refund.created": "Refund created",
   "invoice.paid": "Invoice paid",
   "customer.created": "Customer created",

@@ -14,11 +14,13 @@ tested with requests signed the way their documentation describes.
 
 ## Known problems
 
-- **"Check Stripe for missed events" has not been run against a real Stripe
-  account.** It follows Stripe's documented
-  [List Events API](https://docs.stripe.com/api/events/list) and is tested only
-  against a stand-in and in practice mode. Imported data may also differ from
-  what a webhook would have carried, because API versions can differ.
+- **"Check Stripe for missed events" has been tested only in a Stripe CLI
+  sandbox**, with events made by `stripe trigger` (2026-12-24): it listed 12
+  missing events, imported them, and a second check found none missing. It has
+  not been run on a live account or over a large window (more than one page of
+  100 events). The sandbox key expires; the check then stops working until a new
+  one is stored. Imported data may also differ from what a webhook would have
+  carried, because API versions can differ.
 - A GitHub webhook has to use the content type `application/json`. A
   form-encoded one is accepted and forwarded as sent, but Latch cannot read the
   repository from it.
@@ -37,9 +39,9 @@ tested with requests signed the way their documentation describes.
   down. It does not catch receiving failing while the cron still runs, and it
   says nothing while Latch is still down. A delayed cron can report a time when
   receiving was fine.
-- **The automatic Stripe check after an outage is untested against a real
-  account**, like the manual one. It runs once, when the outage is noticed. It
-  reads at most 500 events, and what Stripe sends again by itself afterwards
+- **The automatic Stripe check after an outage has not been run against
+  Stripe.** It lists events the same way as the manual check, which was tested
+  in a sandbox. It runs once, when the outage is noticed. It reads at most 500 events, and what Stripe sends again by itself afterwards
   can make its count too high.
 - An app that answers slowly but successfully is not limited.
 - The free plan allows about 1,300 events a day with three apps.

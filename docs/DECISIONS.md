@@ -247,7 +247,9 @@ PO asked, with a two-hour limit. Checked against Stripe's docs: [List Events](ht
 - **Practice mode** differs only in where the list comes from. It delivers to practice apps only and counts against the sample limit.
 - **Limits:** imported data is rendered with the API version from when the event was created, which may differ from her webhook's. Events Stripe failed to create are not listed. 1,000 events per check.
 
-**Not verified against Stripe (PO's call):** the PO has no Stripe account, so the check is kept with practice mode, and the screen and README say it has not been run against a real account.
+**Not verified against Stripe at first (PO's call):** the PO had no Stripe account, so the check was kept with practice mode and labelled as never run against Stripe.
+
+**Later on 2026-12-24 the PO ran it against a Stripe CLI sandbox**, with events made by `stripe trigger`: 12 listed as missing, imported, and none missing on a second check. Not tested: a live account, or a window of more than one page (100 events). The sandbox key expires.
 
 ## Final screen design (2026-12-24)
 
@@ -256,7 +258,7 @@ I offered two home screens built around an outage timeline ([signal band](design
 - **Lists are Newer/Older pages of ten**, replacing "Show 50 more". The list now counts what matches, so it can say "11 to 20 of 347"; that reverses the earlier "no total count, to save reads".
 - **The affected list uses Previous/Next, not Newer/Older.** It is ordered by what needs her first, not by time.
 - **The event list is one card without day headings**; a row that is not from today names its day.
-- **Where a mockup left out something the app already did, it was kept**: warnings, the address of a source, "Can't be removed", the untested-Stripe notice.
+- **Where a mockup left out something the app already did, it was kept**: warnings, the address of a source, "Can't be removed", the notice of what the Stripe check was tested on.
 
 As built: home on [a laptop](design/final-home-laptop.png) and [a phone](design/final-home-phone.png), drawn from made-up responses to show two apps down; and [one event's page](design/final-event-page.png), from the live site.
 
