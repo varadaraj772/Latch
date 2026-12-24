@@ -138,6 +138,7 @@ header .brand {
   text-decoration: none;
 }
 header nav a[aria-current="page"] {
+  border-radius: 6px 6px 0 0;
   box-shadow: inset 0 -3px 0 var(--ink);
 }
 .signout {
