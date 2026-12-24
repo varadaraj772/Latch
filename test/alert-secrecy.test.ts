@@ -9,7 +9,7 @@ describe("alert webhook secrecy", () => {
   it.each([
     ["an address fetch cannot parse", `https//hooks.example/${SECRET}`],
     ["a scheme fetch refuses", `slack://hooks.example/${SECRET}`],
-    ["a webhook that answers with an error", `http://alerts.test/broken?${SECRET}`],
+    ["a webhook that answers with an error", `http://alerts.test/${SECRET}/broken`],
   ])("keeps %s out of storage, the API and the logs", async (_, url) => {
     const logged: unknown[] = [];
     const spies = (["log", "info", "warn", "error", "debug"] as const).map((level) =>
