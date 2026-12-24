@@ -1,0 +1,15 @@
+{
+  "name": "latch",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Lets the Worker call the sink over public HTTP (error 1042 without it, see docs/SPIKE.md).
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": true,
+  "vars": { "SINK_URL": "https://latch-sink.example.workers.dev", "REQUEST_TIMEOUT_MS": "10000" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "latch", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "DEST", "class_name": "Destination" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Destination"] }],
+  "triggers": { "crons": ["* * * * *"] }
+}

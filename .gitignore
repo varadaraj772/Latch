@@ -8,3 +8,5 @@ dist/
 # Private: never commit
 ASSIGNMENT.md
 .local/
+worker-configuration.d.ts
+seed.sql

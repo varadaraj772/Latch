@@ -1,0 +1,23 @@
+{
+  "name": "latch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "migrate:remote": "wrangler d1 migrations apply latch --remote",
+    "deploy": "wrangler deploy",
+    "deploy:sink": "wrangler deploy -c sink/wrangler.jsonc"
+  },
+  "dependencies": {
+    "hono": "^5.0.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12",
+    "wrangler": "4.177.0"
+  }
+}
