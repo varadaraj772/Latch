@@ -259,6 +259,10 @@ export function ReplayButton({
     >
       <p>The history so far is kept.</p>
       <p>
+        It carries the same webhook-id as before, so an app that already handled
+        it can tell.
+      </p>
+      <p>
         Newer events may have arrived since. Your app should check the order as
         it is now before changing it.
       </p>

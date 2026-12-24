@@ -2,12 +2,15 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 const alerts: string[] = [];
+// What the receiving app was sent, so tests can check the headers.
+const received: Record<string, string | null>[] = [];
 
 // Stands in for the receiving app (mode in the query string) and for the alert channel.
 async function receiver(request: {
   url: string;
   method: string;
   text(): Promise<string>;
+  headers: { get(name: string): string | null };
 }): Promise<Response> {
   if (new URL(request.url).hostname === "alerts.test") {
     if (request.method === "GET") return Response.json(alerts);
@@ -16,6 +19,18 @@ async function receiver(request: {
     alerts.push((JSON.parse(await request.text()) as { text: string }).text);
     return new Response("ok");
   }
+  if (new URL(request.url).pathname === "/log") return Response.json(received);
+  received.push(
+    Object.fromEntries(
+      [
+        "webhook-id",
+        "webhook-timestamp",
+        "webhook-signature",
+        "latch-event-id",
+        "latch-attempt",
+      ].map((name) => [name, request.headers.get(name)]),
+    ),
+  );
   const mode = new URL(request.url).searchParams.get("mode");
   const delay = mode === "hang" ? 3_000 : mode === "slow" ? 300 : 0;
   await new Promise((resolve) => setTimeout(resolve, delay));

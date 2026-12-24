@@ -231,3 +231,7 @@ PO's asks: a confirm dialog that says what happens, no silent loss of history, s
 ## Events list (2026-12-24)
 
 Filters by status (Not sent, Waiting, Sent) and app, kept in the address so Back and links work. A status is about the event: "Sent" means every app has it; with an app chosen, it means that app has it. Fifty at a time with "Show 50 more", grouped by day; coming back from an event returns to the same place. It does not refresh by itself, so rows do not move while being read; there is a Refresh button. No total count, to save reads.
+
+## webhook-id is stable across "Send again" (2026-12-24)
+
+**AI error, found while the PO asked for proof.** `webhook-id` was the delivery's ID. Retries kept it, but "Send again" makes a new delivery, so it changed, while the plan told apps to deduplicate on it. It is now the first delivery's ID for that event and app. The dialog says the app can tell it is a repeat.

@@ -120,7 +120,7 @@ export class Destination extends DurableObject<Env> {
       {
         url,
         signingSecret: destination.signing_secret,
-        deliveryId: claimed.deliveryId,
+        messageId: claimed.messageId,
         eventId: claimed.eventId,
         attempt: claimed.attempt,
         type: claimed.type,

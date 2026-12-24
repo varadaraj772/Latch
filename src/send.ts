@@ -4,7 +4,8 @@ import { hmac } from "./crypto";
 export interface Outgoing {
   url: string;
   signingSecret: string;
-  deliveryId: string;
+  /** The first delivery of this event to this app, so repeats can be recognised. */
+  messageId: string;
   eventId: string;
   attempt: number;
   type: string;
@@ -48,7 +49,7 @@ export async function send(
   const timestamp = Math.floor(now / 1000);
   const signature = await hmac(
     out.signingSecret,
-    `${out.deliveryId}.${timestamp}.${out.body}`,
+    `${out.messageId}.${timestamp}.${out.body}`,
     "base64",
   );
   let status: number | null = null;
@@ -59,7 +60,7 @@ export async function send(
       signal: AbortSignal.timeout(timeoutMs),
       headers: {
         "content-type": out.contentType,
-        "webhook-id": out.deliveryId,
+        "webhook-id": out.messageId,
         "webhook-timestamp": String(timestamp),
         "webhook-signature": `v1,${signature}`,
         "latch-event-id": out.eventId,

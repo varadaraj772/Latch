@@ -22,6 +22,8 @@ export interface DestinationRow extends Health {
 
 export interface Claim {
   deliveryId: string;
+  /** What the app is told to remember: the same for every try and every "Send again". */
+  messageId: string;
   eventId: string;
   token: string;
   attempt: number;
@@ -118,6 +120,7 @@ export async function claim(
 ): Promise<Claim | null> {
   const token = crypto.randomUUID();
   const [, , claimed] = await db.batch<{
+    message_id: string;
     event_id: string;
     attempt_count: number;
     probe_count: number;
@@ -150,7 +153,7 @@ export async function claim(
       .bind(now, deliveryId, token),
     db
       .prepare(
-        `SELECT d.event_id, d.attempt_count, d.probe_count, e.type, e.body, e.headers_json
+        `SELECT COALESCE(d.replay_of, d.id) AS message_id, d.event_id, d.attempt_count, d.probe_count, e.type, e.body, e.headers_json
        FROM deliveries d JOIN events e ON e.id = d.event_id WHERE d.id = ? AND d.lease_token = ?`,
       )
       .bind(deliveryId, token),
@@ -160,6 +163,7 @@ export async function claim(
   const headers = JSON.parse(row.headers_json) as Record<string, string>;
   return {
     deliveryId,
+    messageId: row.message_id,
     eventId: row.event_id,
     token,
     attempt: row.attempt_count,
