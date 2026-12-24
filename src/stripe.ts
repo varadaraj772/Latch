@@ -36,9 +36,14 @@ interface Page {
 
 export class StripeError extends Error {}
 
+/** A restricted test key, or a sandbox key from the Stripe CLI. */
+const TEST_KEY = /^(rk|rkcs)_test_/;
+
 /** Only a test key is ever used, whatever has been stored. */
 export const stripeKey = (env: Env) =>
-  env.STRIPE_API_KEY?.startsWith("rk_test_") ? env.STRIPE_API_KEY : null;
+  env.STRIPE_API_KEY && TEST_KEY.test(env.STRIPE_API_KEY)
+    ? env.STRIPE_API_KEY
+    : null;
 
 /** Stripe's messages can quote the key, so only the status is turned into words. */
 function refusal(status: number) {

@@ -243,7 +243,7 @@ PO asked, with a two-hour limit. Checked against Stripe's docs: [List Events](ht
 - **Missing means Latch has no event with that Stripe ID.** `delivery_success` is not used: it describes delivery to any endpoint, not to Latch.
 - **The browser never supplies event data.** Import lists the page again on the server and saves what is missing, ten events per request to stay within the free plan's queries.
 - **Stripe lists every event type on the account**, so she ticks which types to import.
-- **Only a restricted test key** (`rk_test_`, Events read, Worker secret `STRIPE_API_KEY`) is used; any other is ignored. Errors are worded from the status code, as Stripe's messages can quote the key.
+- **Only a restricted test key** (`rk_test_`, or a Stripe CLI sandbox `rkcs_test_` added 2026-12-24; Events read; Worker secret `STRIPE_API_KEY`) is used; any other is ignored. Errors are worded from the status code, as Stripe's messages can quote the key.
 - **Practice mode** differs only in where the list comes from. It delivers to practice apps only and counts against the sample limit.
 - **Limits:** imported data is rendered with the API version from when the event was created, which may differ from her webhook's. Events Stripe failed to create are not listed. 1,000 events per check.
 

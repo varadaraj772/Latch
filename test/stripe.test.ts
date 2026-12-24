@@ -148,8 +148,19 @@ describe("checking Stripe for missed events", () => {
     },
   );
 
-  it("uses nothing but a restricted test key, and refuses windows Stripe cannot answer", async () => {
-    for (const key of [undefined, "sk_test_abc", "sk_live_abc", "rk_live_abc"])
+  it("uses nothing but a restricted test or sandbox key, and refuses windows Stripe cannot answer", async () => {
+    for (const key of ["rk_test_abc", "rkcs_test_abc"])
+      expect(stripeKey({ ...env, STRIPE_API_KEY: key })).toBe(key);
+    for (const key of [
+      undefined,
+      "",
+      "sk_test_abc",
+      "sk_live_abc",
+      "rk_live_abc",
+      "rkcs_live_abc",
+      "pk_test_abc",
+      "xrk_test_abc",
+    ])
       expect(stripeKey({ ...env, STRIPE_API_KEY: key })).toBeNull();
     const bad = [
       { practice: true, from: Date.now(), to: Date.now() - HOUR },
