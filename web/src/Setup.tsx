@@ -7,7 +7,14 @@ import {
   type SubmitEvent,
 } from "react";
 import { api, type Created, type Setup } from "./api";
-import { BackHome, Failed, Loading, useResource } from "./ui";
+import {
+  BackHome,
+  ConfirmButton,
+  Failed,
+  Loading,
+  count,
+  useResource,
+} from "./ui";
 import { Status, sourceName } from "./words";
 
 const listed = (names: string | null) =>
@@ -220,6 +227,119 @@ function PauseButton({
   );
 }
 
+type App = Setup["apps"][number];
+type Source = Setup["sources"][number];
+
+const and = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+function RemoveApp({
+  app,
+  data,
+  onDone,
+  reload,
+}: {
+  app: App;
+  data: Setup;
+  onDone: () => void;
+  reload: () => void;
+}) {
+  // Sources that send to this app alone would be left with nowhere to go.
+  const orphaned = data.sources
+    .filter((s) => s.apps === app.name)
+    .map((s) => sourceName(s.name));
+  return (
+    <ConfirmButton
+      label="Remove"
+      title={`Remove ${app.name}?`}
+      confirmLabel="Remove app"
+      busyLabel="Removing…"
+      className="button"
+      danger
+      ariaLabel={`Remove ${app.name}`}
+      onOpen={reload}
+      onConfirm={async () => {
+        await api(`/setup/apps/${app.id}/remove`, {});
+        onDone();
+      }}
+    >
+      <p>Latch stops sending to it, and you cannot undo this.</p>
+      <p>
+        {app.waiting ? (
+          <>
+            <b>
+              {count(app.waiting, "event is", "events are")} waiting and will
+              not be sent.
+            </b>{" "}
+            {app.waiting === 1 ? "It stays" : "They stay"} in the history,
+            marked “Not sent. The app was removed”.
+          </>
+        ) : (
+          "Nothing is waiting for it."
+        )}
+      </p>
+      <p>
+        {app.history
+          ? `Its history of ${count(app.history, "delivery", "deliveries")} is kept.`
+          : "It has no delivery history yet."}
+      </p>
+      {orphaned.length > 0 && (
+        <p>
+          <b>
+            Events from {and.format(orphaned)} will then be saved but sent
+            nowhere.
+          </b>
+        </p>
+      )}
+    </ConfirmButton>
+  );
+}
+
+function RemoveSource({
+  source,
+  onDone,
+  reload,
+}: {
+  source: Source;
+  onDone: () => void;
+  reload: () => void;
+}) {
+  const name = sourceName(source.name);
+  return (
+    <ConfirmButton
+      label="Remove"
+      title={`Remove ${name}?`}
+      confirmLabel="Remove source"
+      busyLabel="Removing…"
+      className="button"
+      danger
+      ariaLabel={`Remove ${name}`}
+      onOpen={reload}
+      onConfirm={async () => {
+        await api(`/setup/sources/${source.id}/remove`, {});
+        onDone();
+      }}
+    >
+      <p>
+        <b>
+          Latch turns away anything it sends from now on, and does not save it.
+        </b>{" "}
+        You cannot undo this.
+      </p>
+      <p>
+        {source.events
+          ? `Its ${count(source.events, "saved event")} and their history are kept.`
+          : "No events have arrived from it."}
+      </p>
+      {source.waiting > 0 && (
+        <p>
+          {count(source.waiting, "delivery", "deliveries")} still waiting will
+          still be sent.
+        </p>
+      )}
+    </ConfirmButton>
+  );
+}
+
 export function SetupScreen({ onDenied }: { onDenied: () => void }) {
   const { data, error, reload } = useResource<Setup>(
     "/setup",
@@ -227,6 +347,11 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
     onDenied,
   );
   const [created, setCreated] = useState<Created>();
+  const [removed, setRemoved] = useState("");
+  const gone = (name: string) => () => {
+    setRemoved(`${name} was removed.`);
+    reload();
+  };
   const added = (next: Created) => {
     setCreated(next);
     reload();
@@ -238,11 +363,15 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
         <h1 tabIndex={-1}>Apps and sources</h1>
         <p>
           A source is a service that sends events to Latch. An app is where
-          Latch sends them on.
+          Latch sends them on. The practice apps and the built-in Stripe,
+          Shopify and GitHub sources cannot be removed.
         </p>
       </div>
       {error && <Failed error={error} retry={reload} stale={!!data} />}
       {!data && !error && <Loading label="Loading your apps and sources" />}
+      <p className="removed" role="status">
+        {removed}
+      </p>
       {created && (
         <Added
           key={created.name}
@@ -271,9 +400,17 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                       </Status>
                     )}
                   </span>
-                  <span>
+                  <div className="row-actions">
                     <PauseButton app={app} onDone={reload} />
-                  </span>
+                    {app.kind === "http" && (
+                      <RemoveApp
+                        app={app}
+                        data={data}
+                        reload={reload}
+                        onDone={gone(app.name)}
+                      />
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -327,6 +464,15 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                       <Copy value={source.ingest_url} what="address" />
                     </details>
                   </span>
+                  {source.provider === "generic" && (
+                    <div className="row-actions">
+                      <RemoveSource
+                        source={source}
+                        reload={reload}
+                        onDone={gone(sourceName(source.name))}
+                      />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

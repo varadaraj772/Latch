@@ -218,3 +218,12 @@ One screen, "Setup", for both. PO's asks: a generic signed source, unsafe app ad
 - **Pause and resume** are on the screen, as there is no delete.
 - **Not built:** editing or removing an app or source.
 - The address a source sends to stays visible (she needs it to set the service up); signing secrets do not.
+
+## Removing apps and sources (2026-12-24)
+
+PO's asks: a confirm dialog that says what happens, no silent loss of history, seeded practice apps and sources protected. The AI's choices:
+
+- **Nothing that happened is deleted.** The row is marked removed, its routes are deleted and its secret wiped. It leaves the screens but stays named in events and alerts.
+- **Removing an app:** waiting deliveries are marked "Not sent. The app was removed" and cannot be sent again. An open problem is closed with no all-clear, since nothing was delivered.
+- **Removing a source:** its requests are turned away unsaved; deliveries already accepted are still sent.
+- **Not built:** undo, or editing an app or source.

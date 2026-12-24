@@ -36,6 +36,8 @@ type BySourceRow = Problem["by_source"][number];
 type TopRow = Problem["top"][number];
 
 const WHY: Record<string, string> = {
+  app_removed:
+    "The app was removed while these were waiting, so they were never delivered.",
   held_too_long:
     "Held while the destination was failing, for longer than its holding period, and never delivered. " +
     "Fix the destination, then replay them.",
@@ -121,18 +123,18 @@ export async function home(
           AND (x.paused = 1 OR x.failing_since IS NOT NULL)) AS waiting,
          (SELECT completed_at FROM deliveries WHERE destination_id = x.id AND status = 'succeeded'
           ORDER BY created_at DESC LIMIT 1) AS last_delivered_at
-       FROM destinations x ORDER BY x.name`,
+       FROM destinations x WHERE x.removed_at IS NULL ORDER BY x.name`,
     ),
     db
       .prepare(
         `SELECT s.name AS source, r.reason, SUM(r.count) AS count, MAX(r.minute) AS latest
        FROM ingest_rejections r JOIN sources s ON s.id = r.source_id
-       WHERE r.minute >= ? GROUP BY s.id, r.reason`,
+       WHERE r.minute >= ? AND s.removed_at IS NULL GROUP BY s.id, r.reason`,
       )
       .bind(now - 24 * 3_600_000),
     db.prepare(
       `SELECT name, provider, (SELECT MAX(received_at) FROM events WHERE source_id = sources.id) AS last_event_at
-       FROM sources ORDER BY name`,
+       FROM sources WHERE removed_at IS NULL ORDER BY name`,
     ),
   ]);
 
@@ -278,7 +280,7 @@ export async function event(
       .bind(id),
     db
       .prepare(
-        `SELECT d.id, d.destination_id, x.name AS destination_name, x.failing_since, x.paused, d.status, d.attempt_count, d.next_attempt_at,
+        `SELECT d.id, d.destination_id, x.name AS destination_name, x.failing_since, x.paused, x.removed_at IS NOT NULL AS app_removed, d.status, d.attempt_count, d.next_attempt_at,
               d.dead_reason, d.replay_of, d.recovered_at, d.incident_id, d.created_at, d.completed_at
        FROM deliveries d JOIN destinations x ON x.id = d.destination_id WHERE d.event_id = ? ORDER BY d.created_at`,
       )

@@ -546,7 +546,7 @@ dialog p {
   flex: 1;
   overflow-wrap: anywhere;
 }
-.setup .rows b {
+.setup .rows li > span:first-child > b {
   display: block;
 }
 .setup .rows summary {
@@ -630,6 +630,20 @@ select {
   margin-top: 16px;
 }
 
+.row-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.removed:not(:empty) {
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+@media (max-width: 820px) {
+  .row-actions {
+    flex-direction: column;
+  }
+}
 /* Try it */
 h3 {
   margin: 0;

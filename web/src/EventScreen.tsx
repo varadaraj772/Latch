@@ -31,6 +31,12 @@ function standing(
           ? "It has it. A later send failed"
           : "It has it. Sending again",
     };
+  if (d.status === "dead" && d.dead_reason === "app_removed")
+    return {
+      icon: "failing",
+      tone: "red",
+      text: "Not sent. The app was removed",
+    };
   if (d.status === "dead") {
     return {
       icon: "failing",
@@ -196,15 +202,16 @@ export function EventScreen({
                     {s.text}
                   </Status>
                 </span>
-                {(d.status === "succeeded" || d.status === "dead") && (
-                  <ReplayButton
-                    className="button"
-                    label="Send again"
-                    title={`Send this event to ${d.destination_name} again?`}
-                    path={`/deliveries/${d.id}/replay`}
-                    onDone={reload}
-                  />
-                )}
+                {!d.app_removed &&
+                  (d.status === "succeeded" || d.status === "dead") && (
+                    <ReplayButton
+                      className="button"
+                      label="Send again"
+                      title={`Send this event to ${d.destination_name} again?`}
+                      path={`/deliveries/${d.id}/replay`}
+                      onDone={reload}
+                    />
+                  )}
               </li>
             );
           })}

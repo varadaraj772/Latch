@@ -29,7 +29,7 @@ export async function reconcile(
        (SELECT id FROM incidents WHERE destination_id = x.id AND resolved_at IS NULL) AS open_id,
        EXISTS (SELECT 1 FROM deliveries WHERE destination_id = x.id AND incident_id IS NULL
                AND status = 'dead' AND status <> 'succeeded' AND recovered_at IS NULL AND ${COUNTS_ON_ITS_OWN}) AS new_dead
-     FROM destinations x WHERE ?1 IS NULL OR x.id = ?1`,
+     FROM destinations x WHERE x.removed_at IS NULL AND (?1 IS NULL OR x.id = ?1)`,
   )
     .bind(destinationId)
     .all<State>();

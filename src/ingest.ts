@@ -39,7 +39,7 @@ function storedHeaders(headers: Headers): string {
 
 export async function ingest(c: Context<{ Bindings: Env }>): Promise<Response> {
   const source = await c.env.DB.prepare(
-    "SELECT id, provider, secret_name, secret, config_json FROM sources WHERE ingest_token = ?",
+    "SELECT id, provider, secret_name, secret, config_json FROM sources WHERE ingest_token = ? AND removed_at IS NULL",
   )
     .bind(c.req.param("token"))
     .first<Source>();

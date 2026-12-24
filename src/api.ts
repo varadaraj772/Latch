@@ -51,7 +51,7 @@ api.post("/destinations/:id/paused", async (c) => {
     return c.json({ error: "paused must be true or false" }, 400);
   const id = c.req.param("id");
   const changed = await c.env.DB.prepare(
-    "UPDATE destinations SET paused = ? WHERE id = ? RETURNING id",
+    "UPDATE destinations SET paused = ? WHERE id = ? AND removed_at IS NULL RETURNING id",
   )
     .bind(body.data.paused ? 1 : 0, id)
     .first();

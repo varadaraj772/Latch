@@ -116,7 +116,9 @@ export function AlertHistory({
               Problem noticed {time(record.opened_at)}.{" "}
               {record.resolved_at === null
                 ? "Still open."
-                : `Over at ${time(record.resolved_at)}.`}
+                : record.app_removed
+                  ? `The app was removed at ${time(record.resolved_at)}.`
+                  : `Over at ${time(record.resolved_at)}.`}
             </small>
             <Messages record={record} channel={channel} />
           </li>

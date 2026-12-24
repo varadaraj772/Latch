@@ -17,6 +17,7 @@ function insertReplays(
               COALESCE(d.replay_of, d.id), ?1
        FROM deliveries d
        WHERE ${where} AND EXISTS (SELECT 1 FROM replay_batches WHERE id = ?1)
+         AND EXISTS (SELECT 1 FROM destinations x WHERE x.id = d.destination_id AND x.removed_at IS NULL)
          AND NOT EXISTS (SELECT 1 FROM deliveries p WHERE p.replay_of = COALESCE(d.replay_of, d.id)
                          AND p.status IN ('pending', 'in_flight'))
        ORDER BY d.created_at LIMIT ${REPLAY_LIMIT}

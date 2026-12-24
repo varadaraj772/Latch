@@ -84,6 +84,7 @@ export interface AlertRecord {
   app: string;
   opened_at: number;
   resolved_at: number | null;
+  app_removed: number;
   alert: Message;
   /** Sent when a problem ends, only if the alert itself got through. */
   all_clear: Message | null;
@@ -147,6 +148,8 @@ export interface Delivery {
   destination_name: string;
   failing_since: number | null;
   paused: number;
+  /** 1 once the app has been removed: nothing more can be sent to it. */
+  app_removed: number;
   status: "pending" | "in_flight" | "succeeded" | "dead";
   attempt_count: number;
   next_attempt_at: number;
@@ -230,6 +233,9 @@ export interface Setup {
     paused: number;
     /** Names of its sources, comma separated. */
     sources: string | null;
+    /** Deliveries not yet made, and all it has ever had. */
+    waiting: number;
+    history: number;
   }[];
   sources: {
     id: string;
@@ -237,6 +243,9 @@ export interface Setup {
     provider: string;
     ingest_url: string;
     apps: string | null;
+    /** Events saved from it, and deliveries of them not yet made. */
+    events: number;
+    waiting: number;
   }[];
 }
 

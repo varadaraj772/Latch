@@ -5,6 +5,7 @@ import { TRIES } from "./notify";
 interface Row {
   id: string;
   app: string;
+  app_removed: number;
   opened_at: number;
   resolved_at: number | null;
   alert_state: "pending" | "sent" | "failed";
@@ -63,7 +64,7 @@ export async function alerts(
 ): Promise<AlertRecord[]> {
   const { results } = await db
     .prepare(
-      `SELECT i.*, x.name AS app FROM incidents i JOIN destinations x ON x.id = i.destination_id
+      `SELECT i.*, x.name AS app, x.removed_at IS NOT NULL AS app_removed FROM incidents i JOIN destinations x ON x.id = i.destination_id
        ORDER BY i.resolved_at IS NOT NULL, i.opened_at DESC LIMIT ?`,
     )
     .bind(limit)
@@ -71,6 +72,7 @@ export async function alerts(
   return results.map((r) => ({
     incident_id: r.id,
     app: r.app,
+    app_removed: r.app_removed,
     opened_at: r.opened_at,
     resolved_at: r.resolved_at,
     alert: message(

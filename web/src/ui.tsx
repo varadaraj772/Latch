@@ -156,7 +156,10 @@ export function ConfirmButton({
   onConfirm,
   danger,
   children,
+  ariaLabel,
 }: {
+  /** When the visible words alone do not say what it acts on. */
+  ariaLabel?: string;
   label: string;
   title: string;
   confirmLabel?: string;
@@ -191,7 +194,7 @@ export function ConfirmButton({
 
   return (
     <>
-      <button className={className} onClick={open}>
+      <button className={className} onClick={open} aria-label={ariaLabel}>
         {label}
       </button>
       <dialog ref={dialog} aria-label={title}>

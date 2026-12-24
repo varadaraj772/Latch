@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Created, Setup } from "./api-types";
 import type { Env } from "./env";
+import { removeApp, removeSource } from "./remove";
 import { unsafeUrl } from "./urls";
 
 /** Each app multiplies the writes per event, and the free plan's writes are limited. */
@@ -67,7 +68,7 @@ async function allExist(
 ) {
   const found = await db
     .prepare(
-      `SELECT COUNT(*) AS n FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`,
+      `SELECT COUNT(*) AS n FROM ${table} WHERE removed_at IS NULL AND id IN (SELECT value FROM json_each(?))`,
     )
     .bind(JSON.stringify(ids))
     .first<{ n: number }>();
@@ -80,7 +81,7 @@ async function why(
   kind: string,
 ) {
   const found = await db
-    .prepare(`SELECT COUNT(*) AS n FROM ${table}`)
+    .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE removed_at IS NULL`)
     .first<{ n: number }>();
   return found!.n >= LIMIT
     ? `Latch takes up to ${LIMIT} ${kind}s on this plan`
@@ -93,13 +94,18 @@ setup.get("/", async (c) => {
     // Signing secrets are not selected, so they cannot be returned.
     c.env.DB.prepare(
       `SELECT x.id, x.name, x.kind, x.url, x.paused,
+         (SELECT COUNT(*) FROM deliveries WHERE destination_id = x.id AND status IN ('pending', 'in_flight')) AS waiting,
+         (SELECT COUNT(*) FROM deliveries WHERE destination_id = x.id) AS history,
          (SELECT group_concat(s.name) FROM routes r JOIN sources s ON s.id = r.source_id WHERE r.destination_id = x.id) AS sources
-       FROM destinations x ORDER BY x.created_at, x.name`,
+       FROM destinations x WHERE x.removed_at IS NULL ORDER BY x.created_at, x.name`,
     ),
     c.env.DB.prepare(
       `SELECT s.id, s.name, s.provider, s.ingest_token,
+         (SELECT COUNT(*) FROM events WHERE source_id = s.id) AS events,
+         (SELECT COUNT(*) FROM deliveries d JOIN events e ON e.id = d.event_id
+          WHERE d.status IN ('pending', 'in_flight') AND e.source_id = s.id) AS waiting,
          (SELECT group_concat(x.name) FROM routes r JOIN destinations x ON x.id = r.destination_id WHERE r.source_id = s.id) AS apps
-       FROM sources s ORDER BY s.name`,
+       FROM sources s WHERE s.removed_at IS NULL ORDER BY s.name`,
     ),
   ]);
   return c.json({
@@ -138,8 +144,8 @@ setup.post("/apps", async (c) => {
       .prepare(
         `INSERT INTO destinations (id, name, url, kind, signing_secret, created_at)
        SELECT ?1, ?2, ?3, 'http', ?4, ?5
-       WHERE (SELECT COUNT(*) FROM destinations) < ?6
-         AND NOT EXISTS (SELECT 1 FROM destinations WHERE lower(name) = lower(?2))
+       WHERE (SELECT COUNT(*) FROM destinations WHERE removed_at IS NULL) < ?6
+         AND NOT EXISTS (SELECT 1 FROM destinations WHERE lower(name) = lower(?2) AND removed_at IS NULL)
        RETURNING id`,
       )
       .bind(id, name, new URL(url).href, secret, Date.now(), LIMIT),
@@ -182,8 +188,8 @@ setup.post("/sources", async (c) => {
       .prepare(
         `INSERT INTO sources (id, name, provider, ingest_token, secret, config_json)
        SELECT ?1, ?2, 'generic', ?3, ?4, ?5
-       WHERE (SELECT COUNT(*) FROM sources) < ?6
-         AND NOT EXISTS (SELECT 1 FROM sources WHERE lower(name) = lower(?2))
+       WHERE (SELECT COUNT(*) FROM sources WHERE removed_at IS NULL) < ?6
+         AND NOT EXISTS (SELECT 1 FROM sources WHERE lower(name) = lower(?2) AND removed_at IS NULL)
        RETURNING id`,
       )
       .bind(id, name, token, made ?? body.data.secret, config, LIMIT),
@@ -205,4 +211,19 @@ setup.post("/sources", async (c) => {
     } satisfies Created,
     201,
   );
+});
+
+const KEPT =
+  "Practice apps and built-in sources stay, and so does anything already removed";
+
+setup.post("/apps/:id/remove", async (c) => {
+  if (!(await removeApp(c.env.DB, c.req.param("id"))))
+    return c.json({ error: KEPT }, 409);
+  return c.json({ removed: true });
+});
+
+setup.post("/sources/:id/remove", async (c) => {
+  if (!(await removeSource(c.env.DB, c.req.param("id"))))
+    return c.json({ error: KEPT }, 409);
+  return c.json({ removed: true });
 });
