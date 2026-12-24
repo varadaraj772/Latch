@@ -243,9 +243,7 @@ describe("finding what happened", () => {
     const destination = await addDestination([source], "ok");
     for (let i = 0; i < 55; i++) await emit(source);
     await until(all(destination, "succeeded"));
-    const first = await eventsFor(
-      `destination=${destination}&status=succeeded`,
-    );
+    const first = await eventsFor(`destination=${destination}&status=sent`);
     const rest = await eventsFor(
       `destination=${destination}&before=${first.next}`,
     );

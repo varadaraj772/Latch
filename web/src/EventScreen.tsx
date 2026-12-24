@@ -117,7 +117,15 @@ export function EventScreen({
     3_000,
     onDenied,
   );
-  const back = <BackHome />;
+  // Back to the list she came from, filters and all.
+  const from = (history.state as { back?: string } | null)?.back;
+  const back = from?.startsWith("/events") ? (
+    <p className="back">
+      <Link to={from}>Back to events</Link>
+    </p>
+  ) : (
+    <BackHome />
+  );
   if (error && !data)
     return (
       <>

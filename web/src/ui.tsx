@@ -9,10 +9,15 @@ import {
 } from "react";
 import { ApiError, api } from "./api";
 
-export function navigate(path: string) {
-  history.pushState(null, "", path);
+export function navigate(
+  path: string,
+  /** `replace` for changing filters: Back then leaves the screen, not the filter. */
+  { replace = false, state }: { replace?: boolean; state?: object } = {},
+) {
+  if (replace) history.replaceState(state, "", path);
+  else history.pushState(state, "", path);
   dispatchEvent(new PopStateEvent("popstate"));
-  scrollTo(0, 0);
+  if (!replace) scrollTo(0, 0);
 }
 
 export function Link({

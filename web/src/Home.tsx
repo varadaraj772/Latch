@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import {
   api,
   type Destination,
-  type EventLine,
   type EventList,
   type Home,
   type Incident,
@@ -14,6 +13,7 @@ import {
   type Subject,
 } from "./api";
 import { AlertHistory, CardAlert } from "./Alerts";
+import { EventRow } from "./Events";
 import {
   BackHome,
   Failed,
@@ -703,24 +703,6 @@ function Overview({
 // ---------------------------------------------------------------------------
 // Looking someone up
 
-function eventState(e: EventLine) {
-  if (!e.not_received_by)
-    return (
-      <Status icon="working" tone="green">
-        Sent
-      </Status>
-    );
-  return e.waiting ? (
-    <Status icon="waiting" tone="amber">
-      Waiting
-    </Status>
-  ) : (
-    <Status icon="failing" tone="red">
-      Not sent
-    </Status>
-  );
-}
-
 function Found({
   term,
   lookup,
@@ -756,20 +738,7 @@ function Found({
       {data && data.events.length > 0 && (
         <ul className="panel rows">
           {data.events.map((e) => (
-            <li key={e.id}>
-              <Link to={`/events/${e.id}`}>
-                <span>
-                  <b>{e.type}</b>
-                  <small>
-                    {sourceName(e.source)} · {time(e.received_at)}
-                    {e.not_received_by
-                      ? ` · ${e.not_received_by} does not have it`
-                      : ""}
-                  </small>
-                </span>
-                {eventState(e)}
-              </Link>
-            </li>
+            <EventRow key={e.id} event={e} when={time(e.received_at)} />
           ))}
         </ul>
       )}

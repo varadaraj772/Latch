@@ -8,6 +8,7 @@ import {
 import { createRoot } from "react-dom/client";
 import { api, forgetKey, saveKey, savedKey, takeKeyFromLink } from "./api";
 import { EventScreen } from "./EventScreen";
+import { EventsScreen } from "./Events";
 import { HomeScreen } from "./Home";
 import { RecoveryScreen } from "./Recovery";
 import { SetupScreen } from "./Setup";
@@ -89,6 +90,9 @@ function Header({
         Latch
       </Link>
       <nav aria-label="Main">
+        <Link to="/events" current={current === "/events"}>
+          Events
+        </Link>
         <Link to="/try" current={current === "/try"}>
           Try it
         </Link>
@@ -130,11 +134,13 @@ function App() {
   }, []);
   // Move focus to the new page's heading, so keyboard and screen-reader users follow along.
   // Changing only the part after # (the guide's provider) leaves focus where it is.
+  // Changing a filter on the events list is the same page: focus stays on the filter.
+  const page = url.startsWith("/events?") ? "/events" : url;
   useEffect(() => {
     document
       .querySelector<HTMLElement>("h1[tabindex]")
       ?.focus({ preventScroll: true });
-  }, [url]);
+  }, [page]);
 
   const signOut = useCallback(() => {
     forgetKey();
@@ -159,6 +165,11 @@ function App() {
           <TryScreen onDenied={signOut} />
         ) : pathname === "/setup" ? (
           <SetupScreen onDenied={signOut} />
+        ) : pathname === "/events" ? (
+          <EventsScreen
+            search={new URL(url, location.origin).search}
+            onDenied={signOut}
+          />
         ) : eventId ? (
           <EventScreen id={eventId} onDenied={signOut} />
         ) : (

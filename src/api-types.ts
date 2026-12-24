@@ -140,6 +140,8 @@ export interface EventLine {
 export interface EventList {
   events: EventLine[];
   next: string | null;
+  /** Every app, removed ones last, to filter by. */
+  apps: { id: string; name: string; removed: number }[];
 }
 
 export interface Delivery {

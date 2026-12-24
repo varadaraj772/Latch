@@ -209,62 +209,75 @@ export async function home(
 
 export interface EventFilter {
   customer?: string;
-  status?: string;
+  status?: "sent" | "waiting" | "not_sent";
   destination?: string;
   before?: string;
 }
+
+/** Said of a delivery `d`: its app has no successful one for this event. */
+const MISSING = `NOT EXISTS (SELECT 1 FROM deliveries ok WHERE ok.event_id = d.event_id
+  AND ok.destination_id = d.destination_id AND ok.status = 'succeeded')`;
+/** And another try for the same app is still to come. */
+const COMING = `EXISTS (SELECT 1 FROM deliveries p WHERE p.event_id = d.event_id
+  AND p.destination_id = d.destination_id AND p.status IN ('pending', 'in_flight'))`;
 
 export async function events(
   db: D1Database,
   filter: EventFilter,
 ): Promise<EventList> {
-  const where: string[] = [];
   const args: unknown[] = [];
+  const param = (value: unknown) => `?${args.push(value)}`;
+  const where: string[] = [];
   if (filter.customer) {
     const term = filter.customer.trim();
-    const byEmail = term.includes("@");
-    where.push(byEmail ? "e.subject_email = ?" : "e.subject_id = ?");
-    args.push(byEmail ? term.toLowerCase() : term);
-  }
-  if (filter.status || filter.destination) {
-    const match = ["d.event_id = e.id"];
-    if (filter.status) {
-      match.push("d.status = ?");
-      args.push(filter.status);
-    }
-    if (filter.destination) {
-      match.push("d.destination_id = ?");
-      args.push(filter.destination);
-    }
     where.push(
-      `EXISTS (SELECT 1 FROM deliveries d WHERE ${match.join(" AND ")})`,
+      term.includes("@")
+        ? `e.subject_email = ${param(term.toLowerCase())}`
+        : `e.subject_id = ${param(term)}`,
     );
   }
+  // With an app chosen, every state below is about that app alone.
+  const mine = `d.event_id = e.id${filter.destination ? ` AND d.destination_id = ${param(filter.destination)}` : ""}`;
+  const some = (and = "1") =>
+    `EXISTS (SELECT 1 FROM deliveries d WHERE ${mine} AND ${and})`;
+  if (filter.status === "sent") where.push(some(), `NOT ${some(MISSING)}`);
+  else if (filter.status === "waiting")
+    where.push(some(`d.status IN ('pending', 'in_flight') AND ${MISSING}`));
+  else if (filter.status === "not_sent")
+    where.push(some(`d.status = 'dead' AND ${MISSING} AND NOT ${COMING}`));
+  else if (filter.destination) where.push(some());
   if (filter.before) {
     const [at, id] = filter.before.split("_");
-    where.push("(e.received_at, e.id) < (?, ?)");
-    args.push(Number(at), id);
+    where.push(
+      `(e.received_at, e.id) < (${param(Number(at))}, ${param(id ?? "")})`,
+    );
   }
-  const { results } = await db
-    .prepare(
-      `SELECT e.id, e.type, e.received_at, e.subject_kind, e.subject_id, e.subject_email, s.name AS source,
-         (SELECT COUNT(*) FROM deliveries WHERE event_id = e.id AND replay_of IS NULL) AS deliveries,
-         (SELECT COUNT(*) FROM deliveries WHERE event_id = e.id AND status = 'dead' AND recovered_at IS NULL) AS dead,
-         (SELECT COUNT(*) FROM deliveries WHERE event_id = e.id AND status IN ('pending', 'in_flight')) AS waiting,
-         (SELECT group_concat(DISTINCT x.name) FROM deliveries d JOIN destinations x ON x.id = d.destination_id
-          WHERE d.event_id = e.id AND NOT EXISTS (SELECT 1 FROM deliveries ok WHERE ok.event_id = d.event_id
-            AND ok.destination_id = d.destination_id AND ok.status = 'succeeded')) AS not_received_by
-       FROM events e JOIN sources s ON s.id = e.source_id
-       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-       ORDER BY e.received_at DESC, e.id DESC LIMIT ${PAGE}`,
-    )
-    .bind(...args)
-    .all<EventLine>();
+
+  const [found, apps] = await db.batch([
+    db
+      .prepare(
+        `SELECT e.id, e.type, e.received_at, e.subject_kind, e.subject_id, e.subject_email, s.name AS source,
+           (SELECT COUNT(*) FROM deliveries d WHERE ${mine} AND d.replay_of IS NULL) AS deliveries,
+           (SELECT COUNT(*) FROM deliveries d WHERE ${mine} AND d.status = 'dead' AND d.recovered_at IS NULL) AS dead,
+           (SELECT COUNT(*) FROM deliveries d WHERE ${mine} AND d.status IN ('pending', 'in_flight')) AS waiting,
+           (SELECT group_concat(DISTINCT x.name) FROM deliveries d JOIN destinations x ON x.id = d.destination_id
+            WHERE ${mine} AND ${MISSING}) AS not_received_by
+         FROM events e JOIN sources s ON s.id = e.source_id
+         ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+         ORDER BY e.received_at DESC, e.id DESC LIMIT ${PAGE}`,
+      )
+      .bind(...args),
+    db.prepare(
+      "SELECT id, name, removed_at IS NOT NULL AS removed FROM destinations ORDER BY removed, name",
+    ),
+  ]);
+  const results = found!.results as EventLine[];
   const last = results.at(-1);
   return {
     events: results,
     next:
       results.length === PAGE && last ? `${last.received_at}_${last.id}` : null,
+    apps: apps!.results as EventList["apps"],
   };
 }
 

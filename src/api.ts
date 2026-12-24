@@ -31,7 +31,7 @@ api.route("/setup", setup);
 
 const filters = z.object({
   customer: z.string().max(200).optional(),
-  status: z.enum(["pending", "in_flight", "succeeded", "dead"]).optional(),
+  status: z.enum(["sent", "waiting", "not_sent"]).optional(),
   destination: z.string().max(100).optional(),
   before: z.string().max(100).optional(),
 });
