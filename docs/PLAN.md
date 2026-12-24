@@ -287,6 +287,8 @@ text stays.
 - No ordering guarantee.
 - Bulk replay is not paced.
 - Latch cannot detect its own downtime.
+- "Check Stripe for missed events" follows Stripe's documented API but has not been
+  run against a real Stripe account.
 
 ## 11. Comparable products
 

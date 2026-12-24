@@ -133,6 +133,10 @@ export function StripeCheckScreen({ onDenied }: { onDenied: () => void }) {
           Latch compares Stripe’s list of events with what it has saved. Nothing
           is imported until you say so.
         </p>
+        <p className="untested">
+          This follows Stripe’s documented API but has not been run against a
+          real Stripe account. Practice mode works from start to finish.
+        </p>
       </div>
 
       <form className="panel check-form" onSubmit={(e) => void check(e)}>

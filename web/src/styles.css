@@ -686,6 +686,10 @@ select {
 }
 
 /* Check Stripe */
+.headline p.untested {
+  color: var(--amber);
+  font-weight: 600;
+}
 .check-form fieldset {
   margin-top: 0;
 }

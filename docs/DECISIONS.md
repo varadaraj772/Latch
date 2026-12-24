@@ -246,3 +246,5 @@ PO asked, with a two-hour limit. Checked against Stripe's docs: [List Events](ht
 - **Only a restricted test key** (`rk_test_`, Events read, Worker secret `STRIPE_API_KEY`) is used; any other is ignored. Errors are worded from the status code, as Stripe's messages can quote the key.
 - **Practice mode** differs only in where the list comes from. It delivers to practice apps only and counts against the sample limit.
 - **Limits:** imported data is rendered with the API version from when the event was created, which may differ from her webhook's. Events Stripe failed to create are not listed. 1,000 events per check.
+
+**Not verified against Stripe (PO's call):** the PO has no Stripe account, so the check is kept with practice mode, and the screen and README say it has not been run against a real account.
