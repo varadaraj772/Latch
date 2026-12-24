@@ -23,8 +23,9 @@ tested with requests signed the way their documentation describes.
   form-encoded one is accepted and forwarded as sent, but Latch cannot read the
   repository from it.
 - Apps and sources cannot be edited, only removed and added again.
-- A request made just after a deploy has occasionally failed to get through. The
-  cause is not established. Running the action again works.
+- A request made just after a deploy has occasionally failed to get through, and
+  a page loaded seconds after one once showed without its styles. Old and new
+  files being served side by side would explain it; that is not proven. Reload.
 - Destination and source secrets added in the app are stored unencrypted in D1.
   They are never returned after creation.
 - Delivery is at least once, so apps should skip a `webhook-id` they have seen.

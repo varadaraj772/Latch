@@ -248,3 +248,12 @@ PO asked, with a two-hour limit. Checked against Stripe's docs: [List Events](ht
 - **Limits:** imported data is rendered with the API version from when the event was created, which may differ from her webhook's. Events Stripe failed to create are not listed. 1,000 events per check.
 
 **Not verified against Stripe (PO's call):** the PO has no Stripe account, so the check is kept with practice mode, and the screen and README say it has not been run against a real account.
+
+## Final screen design (2026-12-24)
+
+I offered two home screens built around an outage timeline ([signal band and run sheet](design/round2/)). **PO overruled both** and supplied their own designs for every screen ([design/final](design/final/)): rounded cards, pill controls, Nunito Sans, a circular icon and one word for each state.
+
+- **Lists are Newer/Older pages of ten**, replacing "Show 50 more". The list now counts what matches, so it can say "11 to 20 of 347"; that reverses the earlier "no total count, to save reads".
+- **The affected list uses Previous/Next, not Newer/Older.** It is ordered by what needs her first, not by time.
+- **The event list is one card without day headings**; a row that is not from today names its day.
+- **Where a mockup left out something the app already did, it was kept**: warnings, the address of a source, "Can't be removed", the untested-Stripe notice.

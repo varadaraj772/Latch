@@ -112,7 +112,8 @@ summary:hover {
   color: var(--muted);
   text-decoration: underline;
 }
-:focus-visible {
+:focus-visible,
+input[type="datetime-local"]:focus-within {
   outline: 3px solid #1d5bd6;
   outline-offset: 2px;
 }
@@ -519,15 +520,24 @@ ul.well span {
 .apps-now {
   margin-bottom: 20px;
 }
+.people {
+  padding: 6px 18px;
+  background: var(--page);
+  border-radius: 16px;
+}
 .people li {
   padding: 10px 0;
   overflow-wrap: anywhere;
 }
 .people li + li {
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid #dcdee3;
 }
 .people a {
   font-weight: 700;
+  text-decoration-color: transparent;
+}
+.people a:hover {
+  text-decoration-color: currentColor;
 }
 .people small {
   display: block;
@@ -742,6 +752,12 @@ dialog p {
   font-weight: 400;
   text-decoration: underline;
 }
+.alert-fold summary {
+  list-style: none;
+}
+.alert-fold summary::-webkit-details-marker {
+  display: none;
+}
 .alert-fold[open] {
   flex-basis: 100%;
 }
@@ -933,7 +949,10 @@ legend {
 }
 .body > .result {
   margin: 0;
-  min-height: 28px;
+}
+/* Kept in place, taking no room, so that screen readers hear it when it fills. */
+.body > .result:empty {
+  margin-top: -14px;
 }
 .result a {
   font-weight: 700;
@@ -952,7 +971,7 @@ legend {
 /* Try it */
 .practice-apps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px;
 }
 .practice-apps > li {
@@ -970,6 +989,7 @@ legend {
   border-radius: 999px;
 }
 .segment {
+  min-width: 0;
   min-height: 40px;
   padding: 4px;
   background: none;
@@ -1142,9 +1162,21 @@ dd {
   .columns-2 {
     display: block;
   }
-  .two > div + div,
+  .two > * + *,
   .two > .panel + .panel {
     margin-top: 14px;
+  }
+  .two > div:empty {
+    margin: 0;
+  }
+  .two > div > .panel + .panel {
+    margin-top: 14px;
+  }
+  .apps .what {
+    flex-basis: 190px;
+  }
+  dl {
+    justify-content: flex-start;
   }
   .card {
     margin-bottom: 14px;
