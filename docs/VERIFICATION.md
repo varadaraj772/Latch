@@ -1,7 +1,7 @@
 # Verification
 
 ## Local tests
-`pnpm test`: 27 tests, run inside the Workers runtime with a simulated receiver.
+`pnpm test`: 38 tests, run inside the Workers runtime with a simulated receiver.
 They passed three runs in a row on 2026-12-24.
 
 ## Deployed app, 2026-12-24
@@ -17,6 +17,19 @@ They passed three runs in a row on 2026-12-24.
 | Object killed with 3 requests in flight | 3 attempts marked `unknown`; all 12 deliveries succeeded within 49 s |
 
 Latencies are from the delivery row's creation to its recorded result.
+
+## Long outage, shortened clock
+The fast preset holds for 5 minutes where the standard one holds 24 hours. Local tests
+also age the rows of a standard destination by 23 and 25 hours.
+
+| Check (deployed, fast preset) | Result |
+|---|---|
+| Down 3 minutes (past the old 90 s limit), 20 events | None dead; 13 requests made; alert sent |
+| Brought back | All 20 delivered in 20 s; incident resolved by itself |
+| Down past the hold, 10 events | All 10 dead after 315 s, reason `held_too_long` |
+| Replay from the incident | 10 created; same key again created 0; all 10 recovered; incident resolved |
+
+The alert went to the sink. It has not been sent to a real Slack workspace.
 
 ## What did not work first time
 - **Lost wake-up:** the first run was still pending after 150 s. The sweep had not yet

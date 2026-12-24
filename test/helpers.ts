@@ -121,3 +121,27 @@ export async function until(check: () => Promise<boolean>, timeoutMs = 10_000) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
+
+/** Moves a destination's history into the past: the shortened clock for long outages. */
+export const age = (destinationId: string, ms: number) =>
+  env.DB.batch([
+    env.DB.prepare("UPDATE destinations SET failing_since = failing_since - ? WHERE id = ?").bind(ms, destinationId),
+    env.DB.prepare("UPDATE deliveries SET created_at = created_at - ? WHERE destination_id = ?").bind(ms, destinationId),
+  ]);
+
+export async function api(path: string, body?: object, key = "test-access-key") {
+  return worker.fetch(`https://latch.test/api${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: `Bearer ${key}` },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+export const sentAlerts = async () => (await (await fetch("http://alerts.test/log")).json()) as string[];
+
+export const incidentsFor = async (destinationId: string) =>
+  (
+    await env.DB.prepare("SELECT * FROM incidents WHERE destination_id = ? ORDER BY opened_at")
+      .bind(destinationId)
+      .all<{ id: string; resolved_at: number | null; alert_state: string; alert_attempts: number; alert_error: string | null }>()
+  ).results;

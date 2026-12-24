@@ -5,7 +5,7 @@
   // Lets the Worker call the sink over public HTTP (error 1042 without it, see docs/SPIKE.md).
   "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,
-  "vars": { "SINK_URL": "https://latch-sink.varadaraj277-3b3.workers.dev", "REQUEST_TIMEOUT_MS": "10000" },
+  "vars": { "SINK_URL": "https://latch-sink.varadaraj277-3b3.workers.dev", "REQUEST_TIMEOUT_MS": "10000", "PUBLIC_URL": "https://latch.varadaraj277-3b3.workers.dev" },
   "d1_databases": [
     { "binding": "DB", "database_name": "latch", "database_id": "f459dc89-7b69-4954-b40b-ff86ac8faa37" }
   ],

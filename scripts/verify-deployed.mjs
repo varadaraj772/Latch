@@ -1,4 +1,4 @@
-// Checks the deployed app. Usage: node scripts/verify-deployed.mjs https://<app> [burst|recover|lost|restart]
+// Checks the deployed app. Usage: node scripts/verify-deployed.mjs https://<app> [burst|recover|lost|restart|outage|expiry]
 // Needs .dev.vars (from seed.mjs) and a logged-in wrangler. Uses made-up data only.
 import { execFile, execFileSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
@@ -116,4 +116,57 @@ if (phase === "restart") {
   report("attempt outcomes", sql(`SELECT a.outcome, COUNT(*) AS n FROM attempts a JOIN deliveries d ON d.id=a.delivery_id
     JOIN events e ON e.id=d.event_id WHERE e.provider_event_id LIKE '${run}-%' AND d.destination_id='dst-shop-app' GROUP BY a.outcome`));
   setMode("dst-shop-app", "ok");
+}
+
+// The fast preset is the shortened clock: it holds for 5 minutes where the standard one holds 24 hours.
+const api = async (path, body) =>
+  (await fetch(`${base}/api${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: `Bearer ${vars.ACCESS_KEY}` },
+    body: body ? JSON.stringify(body) : undefined,
+  })).json();
+const openIncident = () =>
+  sql("SELECT id, alert_state, alert_text FROM incidents WHERE destination_id='dst-fulfilment' AND resolved_at IS NULL")[0];
+
+async function startOutage(run, events) {
+  sql("UPDATE destinations SET retry_profile='fast', sim_mode='fail' WHERE id='dst-fulfilment'");
+  await Promise.all(Array.from({ length: events }, (_, i) => emit(`${run}-${i}`)));
+}
+
+if (phase === "outage") {
+  const run = `outage-${randomUUID().slice(0, 8)}`;
+  await startOutage(run, 20);
+  await sleep(180_000);
+  report("run", run);
+  report("after 3 minutes down", tally(forRun(run, "dst-fulfilment")));
+  report("requests made while down", sql(`SELECT COUNT(*) AS n, MAX(d.probe_count) AS most_probes_one_delivery
+    FROM attempts a JOIN deliveries d ON d.id=a.delivery_id JOIN events e ON e.id=d.event_id
+    WHERE e.provider_event_id LIKE '${run}-%' AND d.destination_id='dst-fulfilment'`)[0]);
+  const incident = openIncident();
+  report("incident alert", `${incident.alert_state}: ${incident.alert_text}`);
+  sql("UPDATE destinations SET sim_mode='ok' WHERE id='dst-fulfilment'");
+  const seconds = await waitFor(() => tally(forRun(run, "dst-fulfilment")).succeeded === 20, 120_000);
+  report("seconds until all 20 delivered", String(seconds));
+  await sleep(5000);
+  report("incident still open", openIncident() ? "yes" : "no");
+}
+
+if (phase === "expiry") {
+  const run = `expiry-${randomUUID().slice(0, 8)}`;
+  await startOutage(run, 10);
+  const died = await waitFor(() => tally(forRun(run, "dst-fulfilment")).dead === 10, 450_000);
+  report("run", run);
+  report("seconds until all 10 given up", String(died));
+  const incident = openIncident();
+  const detail = await api(`/incidents/${incident.id}`);
+  report("incident counts", detail.counts);
+  report("why", detail.reasons);
+  sql("UPDATE destinations SET sim_mode='ok' WHERE id='dst-fulfilment'");
+  const key = `verify-${run}`;
+  report("replay", await api(`/incidents/${incident.id}/replay`, { idempotencyKey: key }));
+  report("same replay key again", await api(`/incidents/${incident.id}/replay`, { idempotencyKey: key }));
+  await waitFor(() => !openIncident(), 150_000);
+  report("counts after replay", (await api(`/incidents/${incident.id}`)).counts);
+  report("incident still open", openIncident() ? "yes" : "no");
+  sql("UPDATE destinations SET retry_profile='standard' WHERE id='dst-fulfilment'");
 }

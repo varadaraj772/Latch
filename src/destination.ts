@@ -4,7 +4,8 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
-import { PROFILES, allowedInFlight } from "./retry";
+import { reconcile } from "./incidents";
+import { PROBE_AFTER, PROFILES, allowedInFlight } from "./retry";
 import { send } from "./send";
 import * as store from "./store";
 
@@ -57,7 +58,8 @@ export class Destination extends DurableObject<Env> {
           const free = limit - active.size;
           for (const deliveryId of free > 0 ? await store.dueDeliveries(db, id, free, now) : []) {
             const claimedAt = Date.now();
-            const claimed = await store.claim(db, id, deliveryId, limit, leaseMs, claimedAt);
+            const probe = destination.consecutive_failures >= PROBE_AFTER;
+            const claimed = await store.claim(db, id, deliveryId, limit, leaseMs, claimedAt, probe);
             if (!claimed) break;
             const job: Promise<void> = this.attempt(destination, claimed, claimedAt, timeoutMs)
               // A failed write leaves the lease to expire; the delivery is retried.
@@ -66,6 +68,8 @@ export class Destination extends DurableObject<Env> {
             active.add(job);
           }
         }
+        // Opens, files and resolves this destination's incident, and sends its alert.
+        await reconcile(this.env, id).catch((cause) => console.error(`Incident check failed for ${id}`, cause));
       }
       if (active.size > 0) {
         await Promise.race([...active, poked]);

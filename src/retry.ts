@@ -4,19 +4,21 @@ export interface RetryProfile {
   factor: number;
   capMs: number;
   maxAttempts: number;
-  /** Give up on a delivery once its destination has been failing this long. */
-  windowMs: number;
+  /** While a destination is failing, deliveries are held this long before they are given up. */
+  holdMs: number;
+  /** An incident opens once a destination has failed this long without one success. */
+  incidentAfterMs: number;
   probeBaseMs: number;
   probeCapMs: number;
 }
 
 export const PROFILES: Record<"standard" | "fast", RetryProfile> = {
   standard: {
-    baseMs: 10_000, factor: 3, capMs: 600_000, maxAttempts: 10, windowMs: 3_600_000,
+    baseMs: 10_000, factor: 3, capMs: 600_000, maxAttempts: 10, holdMs: 24 * 3_600_000, incidentAfterMs: 15 * 60_000,
     probeBaseMs: 30_000, probeCapMs: 300_000,
   },
   fast: {
-    baseMs: 2_000, factor: 2, capMs: 10_000, maxAttempts: 5, windowMs: 90_000,
+    baseMs: 2_000, factor: 2, capMs: 10_000, maxAttempts: 5, holdMs: 5 * 60_000, incidentAfterMs: 60_000,
     probeBaseMs: 5_000, probeCapMs: 20_000,
   },
 };

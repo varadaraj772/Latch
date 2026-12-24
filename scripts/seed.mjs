@@ -33,6 +33,6 @@ const sql = [
 writeFileSync("seed.sql", sql, { mode: 0o600 });
 writeFileSync(
   ".dev.vars",
-  sources.map((s) => `${s.secretName}=${s.secret}\nINGEST_TOKEN_${s.provider.toUpperCase()}=${s.token}`).join("\n") + "\n",
+  sources.map((s) => `${s.secretName}=${s.secret}\nINGEST_TOKEN_${s.provider.toUpperCase()}=${s.token}`).join("\n") + `\nACCESS_KEY=${random()}\n`,
   { mode: 0o600 },
 );

@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { reconcile } from "../src/incidents";
+import { sweep } from "../src/sweeper";
+import {
+  addDestination, addSource, age, api, attempts, deliveries, drain, emit, env, incidentsFor, makeDue,
+  sentAlerts, setMode, until,
+} from "./helpers";
+
+const HOUR = 3_600_000;
+const statuses = async (destination: string) => (await deliveries(destination)).map((d) => d.status);
+const all = (destination: string, status: string) => async () => {
+  const list = await statuses(destination);
+  return list.length > 0 && list.every((s) => s === status);
+};
+
+async function outage(events: number, profile: "fast" | "standard" = "fast") {
+  const source = await addSource("stripe");
+  const destination = await addDestination([source], "fail", profile);
+  for (let i = 0; i < events; i++) await emit(source);
+  await drain(destination);
+  return { source, destination };
+}
+
+async function probe(destination: string, times: number) {
+  for (let i = 0; i < times; i++) {
+    await makeDue(destination);
+    await drain(destination);
+  }
+}
+
+describe("long outages", () => {
+  it("holds every delivery for hours and sends them all once a probe succeeds", async () => {
+    const { destination } = await outage(20, "standard");
+    await probe(destination, 30);
+    await age(destination, 23 * HOUR);
+    await probe(destination, 2);
+    expect(await statuses(destination)).not.toContain("dead");
+
+    await setMode(destination, "ok");
+    await env.DB.prepare("UPDATE destinations SET probe_at = 0 WHERE id = ?").bind(destination).run();
+    await drain(destination);
+    await until(all(destination, "succeeded"));
+    expect(await statuses(destination)).toHaveLength(20);
+  });
+
+  it("does not spend a lone delivery's retry limit on probes", async () => {
+    const { destination } = await outage(1);
+    await probe(destination, 12);
+    expect((await attempts(destination)).length).toBeGreaterThan(10);
+    expect(await statuses(destination)).toEqual(["pending"]);
+  });
+
+  it("gives up after 24 hours, says why, and recovers everything on replay", async () => {
+    const { destination } = await outage(6, "standard");
+    await age(destination, 25 * HOUR);
+    await probe(destination, 1);
+    await until(all(destination, "dead"));
+
+    const [open] = await incidentsFor(destination);
+    const detail = (await (await api(`/incidents/${open!.id}`)).json()) as any;
+    expect(detail.counts).toMatchObject({ affected: 6, needs_action: 6, recovered: 0 });
+    expect(detail.reasons).toEqual([expect.objectContaining({ reason: "held_too_long", count: 6 })]);
+    expect(detail.reasons[0].explanation).toMatch(/replay/);
+
+    await setMode(destination, "ok");
+    const replay = await api(`/incidents/${open!.id}/replay`, { idempotencyKey: `replay-${destination}` });
+    expect(await replay.json()).toMatchObject({ created: 6 });
+    await until(async () => (await incidentsFor(destination))[0]!.resolved_at !== null);
+    const after = (await (await api(`/incidents/${open!.id}`)).json()) as any;
+    expect(after.counts).toMatchObject({ affected: 6, recovered: 6, needs_action: 0 });
+    // The original deliveries and their history are still there.
+    expect((await statuses(destination)).filter((s) => s === "dead")).toHaveLength(6);
+  });
+});
+
+describe("incidents and alerts", () => {
+  it("waits for failure to persist, then alerts once however many deliveries fail", async () => {
+    const { source, destination } = await outage(5);
+    expect(await incidentsFor(destination)).toHaveLength(0);
+
+    await age(destination, 2 * 60_000);
+    await Promise.all([reconcile(env, destination), reconcile(env, destination), reconcile(env, null)]);
+    for (let i = 0; i < 5; i++) await emit(source);
+    await probe(destination, 3);
+    await sweep(env);
+
+    const open = await incidentsFor(destination);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ alert_state: "sent", alert_attempts: 1 });
+    expect((await sentAlerts()).filter((text) => text.includes(open[0]!.id))).toHaveLength(1);
+    const detail = (await (await api(`/incidents/${open[0]!.id}`)).json()) as any;
+    expect(detail.counts.affected).toBe(10);
+  });
+
+  it("resolves by itself when the destination comes back", async () => {
+    const { destination } = await outage(4);
+    await age(destination, 2 * 60_000);
+    await probe(destination, 1);
+    await setMode(destination, "ok");
+    await probe(destination, 1);
+    await until(async () => (await incidentsFor(destination))[0]?.resolved_at != null);
+  });
+
+  it("retries a failed alert and reports it after five tries", async () => {
+    const destination = await addDestination([], "ok");
+    const broken = { ...env, ALERT_WEBHOOK_URL: "http://alerts.test/broken" };
+    let now = Date.now();
+    await env.DB.prepare("INSERT INTO incidents (id, destination_id, opened_at, alert_next_at) VALUES (?, ?, ?, ?)")
+      .bind(`inc-${destination}`, destination, now, now + HOUR)
+      .run();
+    for (let i = 0; i < 7; i++) await reconcile(broken, destination, (now += 2 * HOUR));
+    expect((await incidentsFor(destination))[0]).toMatchObject({ alert_state: "failed", alert_attempts: 5 });
+  });
+});
+
+describe("replay", () => {
+  it("creates one batch per idempotency key, even when clicked twice", async () => {
+    const source = await addSource();
+    const destination = await addDestination([source], "ok");
+    await emit(source);
+    await until(all(destination, "succeeded"));
+    const [original] = await deliveries(destination);
+
+    const key = `resend-${destination}`;
+    const [first, second] = await Promise.all(
+      [1, 2].map(() => api(`/deliveries/${original!.id}/replay`, { idempotencyKey: key })),
+    );
+    const created = [await first!.json(), await second!.json()].map((r: any) => r.created);
+    expect(created.sort()).toEqual([0, 1]);
+    await until(async () => (await statuses(destination)).filter((s) => s === "succeeded").length === 2);
+  });
+});
+
+describe("finding what happened", () => {
+  it("looks up a customer by exact email or ID", async () => {
+    const source = await addSource("stripe");
+    const customer = `cus_${source.id}`;
+    const address = `${source.id}@example.com`;
+    await emit(source, "a", { data: { object: { customer, customer_email: address } } });
+    await emit(source, "b", { data: { object: { customer: "cus_other" } } });
+    const find = async (term: string) =>
+      ((await (await api(`/events?customer=${encodeURIComponent(term)}`)).json()) as any).events.length;
+
+    expect(await find(customer)).toBe(1);
+    expect(await find(address.toUpperCase())).toBe(1);
+    expect(await find(customer.slice(0, -1))).toBe(0);
+  });
+
+  it("filters by status and destination, 50 to a page", async () => {
+    const source = await addSource();
+    const destination = await addDestination([source], "ok");
+    for (let i = 0; i < 55; i++) await emit(source);
+    await until(all(destination, "succeeded"));
+    const first = (await (await api(`/events?destination=${destination}&status=succeeded`)).json()) as any;
+    const rest = (await (await api(`/events?destination=${destination}&before=${first.next}`)).json()) as any;
+    expect([first.events.length, rest.events.length]).toEqual([50, 5]);
+    expect(new Set([...first.events, ...rest.events].map((e: any) => e.id)).size).toBe(55);
+  });
+
+  it("needs the access key", async () => {
+    expect((await api("/attention", undefined, "wrong")).status).toBe(401);
+    expect((await api("/events", undefined, "")).status).toBe(401);
+    expect((await api("/attention")).status).toBe(200);
+  });
+});

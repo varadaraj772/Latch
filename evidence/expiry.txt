@@ -1,0 +1,8 @@
+run                                          expiry-14bef762
+seconds until all 10 given up                315
+incident counts                              {"affected":10,"recovered":0,"waiting":0,"needs_action":10}
+why                                          [{"reason":"held_too_long","count":10,"explanation":"Held while the destination was failing, for longer than its holding period, and never delivered. Fix the destination, then replay them."}]
+replay                                       {"created":10,"limit":500}
+same replay key again                        {"created":0,"limit":500}
+counts after replay                          {"affected":10,"recovered":10,"waiting":0,"needs_action":0}
+incident still open                          no

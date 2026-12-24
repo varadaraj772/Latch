@@ -1,0 +1,6 @@
+run                                          outage-52b32e42
+after 3 minutes down                         {"pending":20}
+requests made while down                     {"n":13,"most_probes_one_delivery":1}
+incident alert                               sent: Latch: Fulfilment app (simulator) needs you. 20 deliveries are affected (opened 2026-12-24 05:29 UTC). https://latch.varadaraj277-3b3.workers.dev/incidents/d4ff4f1c-b2b6-446d-89d5-15d961bad9e9
+seconds until all 20 delivered               20
+incident still open                          no

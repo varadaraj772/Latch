@@ -38,7 +38,7 @@ reach the sink ([spike](SPIKE.md)). Why objects and not queues: [ISOLATION.md](I
 |---|---|
 | [100,000 Durable Object requests/day and 13,000 GB-s/day](https://developers.cloudflare.com/durable-objects/platform/pricing/) | See "Hanging destinations" |
 | [10 ms CPU per HTTP request, 6 connections awaiting headers](https://developers.cloudflare.com/workers/platform/limits/) | Small handlers, bounded payloads |
-| [100,000 D1 rows written/day](https://developers.cloudflare.com/d1/platform/pricing/) | Estimated 2,500 events/day at 3 destinations |
+| [100,000 D1 rows written/day](https://developers.cloudflare.com/d1/platform/pricing/) | About 1,300 events/day at 3 destinations (section 4) |
 
 ## 3. Data model
 
@@ -73,7 +73,7 @@ pending --claim--> in_flight --2xx--> succeeded
 - A result is recorded only if the lease token still matches.
 - Request timeout 10 s; lease 30 s.
 - Retry: another attempt on the same delivery. Replay: a new delivery linked by `replay_of`.
-- Standard: 10 s base, x3, **10 min cap, 10 attempts**, equal jitter (28 to 57 minutes), and give up after 1 hour. Fast (playground): 2 s base, x2, 10 s cap, 5 attempts, give up after 90 s.
+- Standard: 10 s base, x3, **10 min cap, 10 attempts**, equal jitter (28 to 57 minutes), and hold for 24 hours. Fast (playground): 2 s base, x2, 10 s cap, 5 attempts, hold for 5 minutes.
 - **A success releases that destination's waiting deliveries immediately**, so recovery does not wait out a long backoff.
 - Latch signs every attempt itself, because a provider's timestamped signature can expire before a late retry.
 
@@ -100,9 +100,14 @@ An object is billed for the time it waits on a request (128 MB, so 0.128 GB x se
 86,400 s x 0.128 = 11,059 GB-s. Two need 22,118, over the 13,000 allowance.
 
 **Probe mode.** Each consecutive failure lowers the limit by one (3, 2, 1). After 3 a
-destination is only probed: 30 s after the failure, then doubling to every 5 minutes. Other deliveries wait without
-using attempts, and go dead after the 1 hour window. One success ends probe mode and
-releases them all.
+destination is only probed: 30 s after the failure, then doubling to every 5 minutes. Probes rotate through the
+waiting deliveries and **do not count against any delivery's retry limit**. Deliveries are
+held for 24 hours, then marked dead as `held_too_long`; the incident says why and offers
+replay. One success ends probe mode and releases them all.
+
+A delivery is marked dead for using up its attempts only if they failed while the
+destination was otherwise working. A single bad event with no other traffic looks the
+same as an outage, so it is held for the full 24 hours; the incident opens at 15 minutes.
 
 | Per hanging destination, per day | GB-s |
 |---|---|
@@ -121,6 +126,18 @@ each timeout. That bounds any timing-out destination at about 840 GB-s a day.
 **Not bounded:** a destination that answers slowly but successfully. At 4 s each it would
 take about 76,000 deliveries a day to exhaust the allowance. The billing of these figures
 is computed from documentation, not measured.
+
+### What holding costs (measured with 1,000 deliveries held)
+
+| Operation | D1 rows read | D1 rows written | Per dead destination per day |
+|---|---|---|---|
+| One probe | 24 | 14 | about 293 probes: 7,000 read, 4,100 written (4% of 100,000) |
+| One sweep, per minute | 5 (test database) | 0 | under 10,000 read (under 0.2% of 5,000,000) |
+
+The cost does not grow with the number held. Holding adds nothing beyond the rows already
+stored: at most 512 KB per event, against a 500 MB database. Recovery then costs one
+normal delivery each: **23 rows written**, plus about 6 per event. At 3 destinations that
+is about **1,300 events a day**, not the 2,500 estimated earlier.
 
 ## 5. Ordering guarantee
 

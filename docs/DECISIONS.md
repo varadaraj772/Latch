@@ -61,6 +61,8 @@ The PO's view, which the choice rests on:
 - Did not read `ASSIGNMENT.md` when it appeared, and committed it with `git add -A`. Removed from the commit before any push.
 - Planned around one product direction without offering alternatives.
 - The first engine let a hanging destination receive 5 requests before probe mode, not the 3 in the arithmetic given to the PO. A test caught it; the limit now shrinks with each failure.
+- The sweep and expiry queries read every waiting row, which thousands of held deliveries would have pushed past D1's free read limit. Found when costing R13; fixed and now tested.
+- Estimated 2,500 events a day before measuring; the measured figure is about 1,300.
 - Installed a deprecated test package; switched to its renamed successor before writing tests.
 
 ## Cuts accepted to pay for research and the isolation test (PO, 2026-12-24)
@@ -119,6 +121,19 @@ AI design choices made while applying these, open to challenge:
 About 1.25 h of wall clock since the project folder was created, including review.
 Steps 1-4 were estimated at 6.45 h. About 10.75 h of the budget remains against 8.95 h of
 estimated work. Not behind; no cuts proposed.
+
+## Holding deliveries during an outage (PO, 2026-12-24)
+
+| Options | PO choice |
+|---|---|
+| Give up on held deliveries after 1 hour (AI) · hold 24 hours and deliver when a probe succeeds | **Hold 24 hours** (R13, PO overruled the AI) |
+
+R13 as worded covers never-attempted deliveries. The AI extended it, and says why: probes
+rotate through waiting deliveries, so each would otherwise become "attempted" and die
+under the old rules. So nothing expires before 24 hours while a destination is in probe
+mode, and probes do not count against retry limits. **Open to challenge.**
+
+The PO also directed that spare time goes to design, not new features.
 
 ## Open
 
