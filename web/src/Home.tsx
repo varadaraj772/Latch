@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { api, type Destination, type EventLine, type EventList, type Home, type Incident, type Problem, type Subject } from "./api";
+import { AlertHistory, CardAlert } from "./Alerts";
 import { BackHome, Failed, Link, Loading, ReplayButton, count, navigate, time, useResource } from "./ui";
 import { Icon, Status, shortName, sourceName, type IconName, type Tone } from "./words";
 
@@ -208,7 +209,9 @@ function ResumeButton({ appId, onDone }: { appId: string; onDone: () => void }) 
   );
 }
 
-function ProblemCard({ item, onChange, onDenied }: { item: Extract<Item, { problem: Problem }>; onChange: () => void; onDenied: () => void }) {
+function ProblemCard({ item, alert, onChange, onDenied }: {
+  item: Extract<Item, { problem: Problem }>; alert?: ReactNode; onChange: () => void; onDenied: () => void;
+}) {
   const { problem: p, kind, paused, id } = item;
   const linked = location.pathname === `/incidents/${p.id}`;
   const [all, setAll] = useState(linked);
@@ -275,6 +278,7 @@ function ProblemCard({ item, onChange, onDenied }: { item: Extract<Item, { probl
           </button>
         )}
       </div>
+      {alert}
     </Card>
   );
 }
@@ -318,10 +322,14 @@ function Overview({ lookup, onDenied }: { lookup: ReactNode; onDenied: () => voi
   }
   const items = problemsOf(data);
   const { title, text } = headline(data, items);
+  const alertFor = (id: string) => {
+    const record = data.alerts.find((a) => a.incident_id === id);
+    return record && <CardAlert record={record} channel={data.alert_channel} />;
+  };
   const card = (item: Item) =>
     item.kind === "refused" ? <RefusedCard key={item.id} id={item.id} rejection={item.rejection} />
       : item.kind === "paused" ? <PausedCard key={item.id} id={item.id} app={item.app} onChange={reload} />
-      : <ProblemCard key={item.id} item={item} onChange={reload} onDenied={onDenied} />;
+      : <ProblemCard key={item.id} item={item} alert={alertFor(item.problem.id)} onChange={reload} onDenied={onDenied} />;
   // Cards with people in them get the wide column; short ones sit beside it.
   const main = items.filter((i) => "problem" in i);
   const side = items.filter((i) => !("problem" in i)).sort((a, b) => Number(a.kind === "refused") - Number(b.kind === "refused"));
@@ -341,6 +349,7 @@ function Overview({ lookup, onDenied }: { lookup: ReactNode; onDenied: () => voi
       {items.length === 0 && (
         <p className="muted">Expected something that is not here? The <Link to="/recovery">recovery guide</Link> says how to get it back.</p>
       )}
+      <AlertHistory alerts={data.alerts} channel={data.alert_channel} />
       {practice.length > 0 && (
         <p className="muted practice">
           Practice apps run by Latch, with made-up data: {practice.join(", ")}. <Link to="/try">Send them events</Link>

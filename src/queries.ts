@@ -2,6 +2,7 @@
 import type {
   Attempt, Counts, Delivery, Destination, EventDetail, EventLine, EventList, Home, Incident, Problem, Rejection, Source, Subject,
 } from "./api-types";
+import { alerts } from "./alerts";
 import { PROFILES } from "./retry";
 
 const PAGE = 50;
@@ -70,7 +71,7 @@ export async function incident(db: D1Database, id: string): Promise<Incident | n
 }
 
 /** Everything the home screen shows: what needs her first, then what is merely worth knowing. */
-export async function home(db: D1Database, now = Date.now()): Promise<Home> {
+export async function home(db: D1Database, now = Date.now()): Promise<Omit<Home, "alert_channel">> {
   const [open, destinations, rejections, sources] = await db.batch([
     db.prepare(
       `SELECT i.id, i.destination_id, i.opened_at, i.alert_state, i.alerted_at, x.name, x.failing_since,
@@ -142,6 +143,7 @@ export async function home(db: D1Database, now = Date.now()): Promise<Home> {
   return {
     now,
     problems,
+    alerts: await alerts(db),
     // Failing, but not for long enough to be a problem yet.
     settling: apps.filter((d) => d.failing_since && !d.paused && !announced.has(d.id)),
     paused: apps.filter((d) => d.paused),

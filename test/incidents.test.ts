@@ -106,7 +106,7 @@ describe("incidents and alerts", () => {
     expect((await about())[0]).toMatch(
       new RegExp(
         `^Latch: ${destination} has answered 500 since \\d\\d:\\d\\d\\. 3 events affected\\. ` +
-          "Latch is holding them, the oldest until \\w{3},? \\d\\d:\\d\\d\\. Fix the app and they send by themselves\\.",
+          "Latch is keeping them, the oldest until \\w{3},? \\d\\d:\\d\\d\\. Fix the app and they send by themselves\\.",
       ),
     );
     await setMode(destination, "ok");

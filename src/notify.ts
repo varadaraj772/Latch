@@ -6,7 +6,7 @@
 import type { Env } from "./env";
 import { PROFILES } from "./retry";
 
-const TRIES = 5;
+export const TRIES = 5;
 const TIMEOUT_MS = 5_000;
 
 /** The two kinds of message, and the incident columns that track each. */
@@ -89,16 +89,16 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   if (due.failing_since === null) {
     return (
       `Latch: ${due.name} rejected ${events(affected)}${status ? ` (${status})` : ""}. ` +
-      "Latch stopped retrying. Check the app, then replay them."
+      "Latch stopped trying. Check the app, then send them again."
     );
   }
   const how =
     outcome === "http_error" ? `has answered ${status}` : outcome === "timeout" ? "has not answered" : "has been unreachable";
   const keeping =
     held && oldest !== null
-      ? `Latch is holding them, the oldest until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}. ` +
+      ? `Latch is keeping them, the oldest until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}. ` +
         "Fix the app and they send by themselves."
-      : "Latch has stopped holding them. Fix the app, then replay them.";
+      : "Latch has stopped trying. Fix the app, then send them again.";
   return `Latch: ${due.name} ${how} since ${clock(env, due.failing_since)}. ${events(affected)} affected. ${keeping}`;
 }
 
@@ -126,9 +126,10 @@ async function post(env: Env, kind: Kind, due: Due, text: string, now: number) {
   const state = !error ? "sent" : due.tries + 1 >= TRIES ? "failed" : "pending";
   await env.DB.prepare(
     `UPDATE incidents SET ${column.state} = ?1, ${column.text} = ?2, ${column.error} = ?3, ${column.next} = ?4,
-       alerted_at = CASE WHEN ?5 THEN ?6 ELSE alerted_at END
+       alerted_at = CASE WHEN ?5 THEN ?6 ELSE alerted_at END,
+       resolve_sent_at = CASE WHEN ?8 THEN ?6 ELSE resolve_sent_at END
      WHERE id = ?7`,
   )
-    .bind(state, text, error, now + retryAfterMs, kind === "opened" && !error ? 1 : 0, now, due.id)
+    .bind(state, text, error, now + retryAfterMs, kind === "opened" && !error ? 1 : 0, now, due.id, kind === "resolved" && !error ? 1 : 0)
     .run();
 }

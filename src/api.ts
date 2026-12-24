@@ -27,7 +27,7 @@ const filters = z.object({
   before: z.string().max(100).optional(),
 });
 
-api.get("/home", async (c) => c.json(await queries.home(c.env.DB)));
+api.get("/home", async (c) => c.json({ ...(await queries.home(c.env.DB)), alert_channel: !!c.env.ALERT_WEBHOOK_URL }));
 
 api.post("/destinations/:id/paused", async (c) => {
   const body = z.object({ paused: z.boolean() }).safeParse(await c.req.json().catch(() => null));

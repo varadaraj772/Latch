@@ -107,6 +107,15 @@ dialog p { margin-top: 12px; }
 .signin p { margin-top: 12px; }
 .signin form { display: flex; gap: 8px; margin-top: 24px; }
 
+/* Alerts */
+.alert-fold { margin-top: 16px; border-top: 1px solid var(--rule); }
+.alert-fold summary { padding-bottom: 0; }
+.message { margin-top: 12px; }
+.message pre { font-family: inherit; font-size: 14px; line-height: 1.5; }
+.history { margin-top: 16px; padding-block: 8px; }
+.history li { padding: 16px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.history small { display: block; color: var(--muted); font-size: 14px; }
+
 /* Try it */
 h3 { margin: 0; font-size: 19px; }
 .panel > h2 + p { margin-top: 8px; }

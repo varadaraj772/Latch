@@ -36,5 +36,5 @@ export async function api<T>(path: string, body?: object): Promise<T> {
 }
 
 export type {
-  Attempt, Delivery, Destination, EventDetail, EventLine, EventList, Home, Incident, Practice, Problem, SampleSent, Subject,
+  AlertRecord, Attempt, Delivery, Destination, EventDetail, EventLine, EventList, Home, Incident, Message, Practice, Problem, SampleSent, Subject,
 } from "../../src/api-types";

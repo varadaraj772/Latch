@@ -55,6 +55,29 @@ export interface Source {
   last_event_at: number | null;
 }
 
+/** One message to the alert channel: whether it got through, and exactly what it said. */
+export interface Message {
+  state: "sent" | "waiting" | "failed" | "skipped";
+  sent_at: number | null;
+  /** Why the last try failed, in words. Never the channel's address. */
+  reason: string | null;
+  tries: number;
+  max_tries: number;
+  next_try_at: number | null;
+  /** Null until the first try: it is written as it is sent. */
+  text: string | null;
+}
+
+export interface AlertRecord {
+  incident_id: string;
+  app: string;
+  opened_at: number;
+  resolved_at: number | null;
+  alert: Message;
+  /** Sent when a problem ends, only if the alert itself got through. */
+  all_clear: Message | null;
+}
+
 /** GET /api/home */
 export interface Home {
   now: number;
@@ -65,6 +88,9 @@ export interface Home {
   rejections: Rejection[];
   sources: Source[];
   events_last_day: number | null;
+  alerts: AlertRecord[];
+  /** False when no alert channel is set up, so messages go to a practice receiver. */
+  alert_channel: boolean;
 }
 
 export interface Subject extends Counts {
