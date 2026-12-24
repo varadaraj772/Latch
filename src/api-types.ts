@@ -165,6 +165,8 @@ export interface Practice {
     waiting: number;
     not_sent: number;
   }[];
+  /** Sample events allowed each day, how many are left, and when the count starts again. */
+  samples: { cap: number; left: number; resets_at: number };
 }
 
 /** POST /api/playground/events */

@@ -41,13 +41,14 @@ api.post("/destinations/:id/paused", async (c) => {
   return c.json({ paused: body.data.paused });
 });
 
-api.get("/playground", async (c) => c.json(await practice(c.env.DB)));
+api.get("/playground", async (c) => c.json(await practice(c.env)));
 
 api.post("/playground/events", async (c) => {
   const body = z.object({ provider: z.enum(SAMPLE_PROVIDERS) }).safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: "provider must be stripe, shopify or github" }, 400);
   const sent = await sendSample(c.env, (work) => c.executionCtx.waitUntil(work), body.data.provider);
-  return "error" in sent ? c.json(sent, 409) : c.json(sent, 202);
+  if (!("error" in sent)) return c.json(sent, 202);
+  return c.json({ error: sent.error }, sent.limit ? 429 : 409);
 });
 
 api.post("/destinations/:id/behaviour", async (c) => {

@@ -13,6 +13,8 @@ export interface Env {
   /** Secret. Required by every /api route. */
   ACCESS_KEY?: string;
   REQUEST_TIMEOUT_MS: string;
+  /** Sample events the playground may send in one UTC day. */
+  PLAYGROUND_DAILY_CAP: string;
   /** Source signing secrets are looked up by the name stored on the source. */
   [secretName: string]: unknown;
 }

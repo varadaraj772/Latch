@@ -7,6 +7,7 @@ import { hmac } from "./crypto";
 import type { Env } from "./env";
 import { accept, type Source } from "./ingest";
 import type { Provider } from "./providers";
+import { utcDay } from "./retry";
 
 export const SAMPLE_PROVIDERS = ["stripe", "shopify", "github"] as const;
 export type SampleProvider = (typeof SAMPLE_PROVIDERS)[number];
@@ -53,11 +54,36 @@ async function sample(provider: SampleProvider, secret: string, now: number) {
   return { type, about: repository, headers, body };
 }
 
+/** The free plan's database writes are shared with real webhooks, so samples are rationed. */
+const dailyCap = (env: Env) => Number(env.PLAYGROUND_DAILY_CAP);
+
+/** The limit starts again at midnight UTC, when the database's own allowance does. */
+const resetsAt = (now: number) => Date.parse(utcDay(now)) + 24 * 3_600_000;
+
+/** Counts one sample against today. One statement, so two requests cannot both take the last. */
+async function takeSample(db: D1Database, cap: number, now: number) {
+  const taken = await db
+    .prepare(
+      `INSERT INTO playground_days (day, sent) SELECT ?1, 1 WHERE ?2 > 0
+       ON CONFLICT (day) DO UPDATE SET sent = sent + 1 WHERE sent < ?2 RETURNING sent`,
+    )
+    .bind(utcDay(now), cap)
+    .first();
+  return !!taken;
+}
+
+function usedUp(env: Env, now: number) {
+  const at = new Intl.DateTimeFormat("en-GB", {
+    timeZone: env.DISPLAY_TIME_ZONE || "UTC", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+  }).format(resetsAt(now));
+  return `Today's ${dailyCap(env)} sample events are used up. You can send more after ${at}. Real webhooks are not affected.`;
+}
+
 export async function sendSample(
   env: Env,
   waitUntil: (work: Promise<unknown>) => void,
   provider: SampleProvider,
-): Promise<SampleSent | { error: string }> {
+): Promise<SampleSent | { error: string; limit?: true }> {
   const source = await env.DB.prepare(
     "SELECT id, provider, secret_name, secret, config_json FROM sources WHERE provider = ? ORDER BY id LIMIT 1",
   )
@@ -75,6 +101,7 @@ export async function sendSample(
   if (typeof secret !== "string" || !secret) return { error: `The ${provider} source has no signing secret` };
 
   const now = Date.now();
+  if (!(await takeSample(env.DB, dailyCap(env), now))) return { error: usedUp(env, now), limit: true };
   const { type, about, headers, body } = await sample(provider, secret, now);
   const result = await accept(env, waitUntil, source, new Headers(headers), new TextEncoder().encode(body), now);
   if (result.status !== 202) return { error: "Latch did not accept the sample" };
@@ -82,7 +109,10 @@ export async function sendSample(
 }
 
 /** The practice apps: how each behaves, and what became of its events in the last hour. */
-export async function practice(db: D1Database, now = Date.now()): Promise<Practice> {
+export async function practice(env: Env, now = Date.now()): Promise<Practice> {
+  const db = env.DB;
+  const today = await db.prepare("SELECT sent FROM playground_days WHERE day = ?").bind(utcDay(now)).first<{ sent: number }>();
+  const cap = dailyCap(env);
   const { results } = await db
     .prepare(
       `SELECT x.id, x.name, x.sim_mode AS mode, x.paused, x.retry_profile AS clock, x.failing_since,
@@ -95,7 +125,7 @@ export async function practice(db: D1Database, now = Date.now()): Promise<Practi
     )
     .bind(now - 3_600_000)
     .all<Practice["apps"][number]>();
-  return { apps: results };
+  return { apps: results, samples: { cap, left: Math.max(0, cap - (today?.sent ?? 0)), resets_at: resetsAt(now) } };
 }
 
 /**

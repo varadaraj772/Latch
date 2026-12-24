@@ -1,7 +1,7 @@
 /** Send made-up events, break the practice apps, and see what Latch does about it. */
 import { useState } from "react";
-import { api, type Practice, type SampleSent } from "./api";
-import { BackHome, Failed, Link, Loading, count, useResource } from "./ui";
+import { ApiError, api, type Practice, type SampleSent } from "./api";
+import { BackHome, Failed, Link, Loading, count, time, useResource } from "./ui";
 import { Status, sourceName } from "./words";
 
 type App = Practice["apps"][number];
@@ -14,12 +14,14 @@ interface Run {
   failed: number;
   seconds?: number;
   problem?: string;
+  /** The day's sample events ran out part way. */
+  limited?: boolean;
   only?: SampleSent;
 }
 
 const what: Record<string, string> = { stripe: "Stripe payment", shopify: "Shopify order", github: "GitHub push" };
 
-function Send({ onSent }: { onSent: () => void }) {
+function Send({ samples, onSent }: { samples?: Practice["samples"]; onSent: () => void }) {
   const [run, setRun] = useState<Run>();
   const busy = !!run && run.seconds === undefined;
 
@@ -40,6 +42,10 @@ function Send({ onSent }: { onSent: () => void }) {
         } catch (cause) {
           state.failed++;
           state.problem = cause instanceof Error ? cause.message : "It was not sent.";
+          if (cause instanceof ApiError && cause.status === 429) {
+            state.limited = true;
+            next = total;
+          }
         }
         setRun({ ...state });
       }
@@ -49,22 +55,32 @@ function Send({ onSent }: { onSent: () => void }) {
     onSent();
   };
 
+  const none = samples?.left === 0;
+
   return (
     <section className="panel" aria-labelledby="send">
       <h2 id="send">1. Send events</h2>
       <p>Made-up payments, orders and pushes, signed like real ones.</p>
       <div className="actions send">
-        <button className="button primary" disabled={busy} onClick={() => void send(1)}>Send 1 event</button>
-        <button className="button primary" disabled={busy} onClick={() => void send(100)}>Send 100 events</button>
+        <button className="button primary" disabled={busy || none} onClick={() => void send(1)}>Send 1 event</button>
+        <button className="button primary" disabled={busy || none} onClick={() => void send(100)}>Send 100 events</button>
       </div>
       <p className="result" role="status">
-        {!run ? null : run.only ? (
+        {!run ? (
+          none && (
+            <Status icon="alert" tone="amber">
+              Today’s {samples.cap} sample events are used up. You can send more after {time(samples.resets_at)}. Real webhooks are not affected.
+            </Status>
+          )
+        ) : run.only ? (
           <>
             <Status icon="working" tone="green">Latch saved a {what[run.only.provider]} about {run.only.about}.</Status>{" "}
             <Link to={`/events/${run.only.id}`}>See what happened to it</Link>
           </>
         ) : busy ? (
           <Status icon="waiting" tone="grey">Sending: Latch has saved {run.accepted} of {run.total}</Status>
+        ) : run.limited ? (
+          <Status icon="alert" tone="amber">Latch saved {run.accepted} of {run.total}. {run.problem}</Status>
         ) : run.failed ? (
           <Status icon="alert" tone="amber">Latch saved {run.accepted} of {run.total}. {count(run.failed, "was", "were")} not sent: {run.problem}</Status>
         ) : (
@@ -155,7 +171,7 @@ export function TryScreen({ onDenied }: { onDenied: () => void }) {
         <h1 tabIndex={-1}>Try it</h1>
         <p>Send made-up events to practice apps, break them, and see what Latch does. No server of your own needed.</p>
       </div>
-      <Send onSent={reload} />
+      <Send samples={data?.samples} onSent={reload} />
       <h2 className="step">2. Make an app fail, then bring it back</h2>
       {error && <Failed error={error} retry={reload} stale={!!data} />}
       {!data && !error && <Loading label="Loading the practice apps" />}
