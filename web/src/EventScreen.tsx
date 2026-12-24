@@ -1,6 +1,6 @@
 /** One event: whether each app has it, what happened on every try, and what arrived. */
 import type { Attempt, Delivery, EventDetail } from "./api";
-import { Failed, Link, Loading, ReplayButton, count, time, useResource } from "./ui";
+import { BackHome, Failed, Link, Loading, ReplayButton, count, time, useResource } from "./ui";
 import { Icon, Status, sourceName, type IconName, type Tone } from "./words";
 
 function standing(d: Delivery, received: boolean): { icon: IconName; tone: Tone; text: string } {
@@ -34,7 +34,7 @@ function pretty(body: string) {
 
 export function EventScreen({ id, onDenied }: { id: string; onDenied: () => void }) {
   const { data, error, reload } = useResource<EventDetail>(`/events/${encodeURIComponent(id)}`, 10_000, onDenied);
-  const back = <p className="back"><Link to="/">← What needs you</Link></p>;
+  const back = <BackHome />;
   if (error && !data) return <>{back}<Failed error={error} retry={reload} /></>;
   if (!data) return <>{back}<Loading label="Loading the event" /></>;
 

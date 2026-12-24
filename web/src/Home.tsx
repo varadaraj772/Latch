@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { api, type Destination, type EventLine, type EventList, type Home, type Incident, type Problem, type Subject } from "./api";
-import { Failed, Link, Loading, ReplayButton, count, navigate, time, useResource } from "./ui";
+import { BackHome, Failed, Link, Loading, ReplayButton, count, navigate, time, useResource } from "./ui";
 import { Icon, Status, shortName, sourceName, type IconName, type Tone } from "./words";
 
 export function HomeScreen({ term, onDenied }: { term: string; onDenied: () => void }) {
@@ -344,7 +344,7 @@ function RefusedCard({ id, rejection }: { id: string; rejection: Rejection }) {
         ) : reason === "too_large" ? "They were larger than 512 KB, the most Latch accepts." : "They were not readable text."}
       </p>
       <p className="muted">In the last 24 hours, most recently at {time(rejection.latest)}.</p>
-      <a className="more" href={`/recovery.html#${anchor}`}>Show me how</a>
+      <Link className="more" to={`/recovery#${anchor}`}>Show me how</Link>
     </Card>
   );
 }
@@ -393,7 +393,7 @@ function Overview({ lookup, onDenied }: { lookup: ReactNode; onDenied: () => voi
         </div>
       )}
       {items.length === 0 && (
-        <p className="muted">Expected something that is not here? The <a href="/recovery.html">recovery guide</a> says how to get it back.</p>
+        <p className="muted">Expected something that is not here? The <Link to="/recovery">recovery guide</Link> says how to get it back.</p>
       )}
       {practice.length > 0 && <p className="muted practice">Practice apps run by Latch, with made-up data: {practice.join(", ")}.</p>}
     </>
@@ -413,17 +413,17 @@ function Found({ term, lookup, onDenied }: { term: string; lookup: ReactNode; on
     `/events?customer=${encodeURIComponent(term)}`, 15_000, onDenied);
   return (
     <>
+      <BackHome />
       <Headline title={term}>
         {data && (data.events.length === 0
           ? "No saved event names this customer. Check the exact email or ID."
           : `${count(data.events.length, "event")}${data.next ? ", the latest shown" : ""}, newest first.`)}
       </Headline>
       {lookup}
-      <p className="back"><Link to="/">← What needs you</Link></p>
       {error && <Failed error={error} retry={reload} stale={!!data} />}
       {!data && !error && <Loading label="Looking up the customer" />}
       {data && data.events.length === 0 && (
-        <p>If Latch may not have received it, follow the <a href="/recovery.html">recovery guide</a>.</p>
+        <p>If Latch may not have received it, follow the <Link to="/recovery">recovery guide</Link>.</p>
       )}
       {data && data.events.length > 0 && (
         <ul className="panel rows">

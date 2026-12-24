@@ -188,3 +188,9 @@ Not changed, and worth knowing:
 - "2 Stripe requests" means two requests to the Stripe address with a bad signature. Latch cannot prove Stripe sent them.
 
 Also: the earlier "plain CSS, mockup A" note still holds for plain CSS; the look is now IBM Plex Sans (self-hosted) on grey with white panels, not the forest-green logbook.
+
+## Recovery guide moved into the app (2026-12-24)
+
+The PO asked why it was a separate `recovery.html`. **There was no real reason.** The AI first wrote it as a static file because it was only text, then kept it that way out of habit, turning it into a second build entry to share the styles. It is now a screen in the React app, so it has the same header as everything else.
+
+One thing the old page did by accident was kept on purpose: the guide is **readable without signing in**, since it is generic provider instructions and may be wanted when something else is wrong. Signed-out visitors see the header without Sign out. `/recovery#stripe` opens a provider; old `/recovery.html` links still work.

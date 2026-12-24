@@ -19,10 +19,12 @@ export function Link({
   to,
   className,
   children,
+  current,
 }: {
   to: string;
   className?: string;
   children: ReactNode;
+  current?: boolean;
 }) {
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -30,11 +32,18 @@ export function Link({
     navigate(to);
   };
   return (
-    <a href={to} className={className} onClick={go}>
+    <a href={to} className={className} aria-current={current ? "page" : undefined} onClick={go}>
       {children}
     </a>
   );
 }
+
+/** In the same place on every screen below home: under the header, above the heading. */
+export const BackHome = () => (
+  <p className="back">
+    <Link to="/">Back to home</Link>
+  </p>
+);
 
 /** Loads a resource, and reloads it while the page is visible. Old data stays up if a refresh fails. */
 export function useResource<T>(
@@ -125,6 +134,76 @@ export const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
 /**
+ * A button that asks before acting. Focus starts on Cancel, Escape closes, and
+ * the browser returns focus to the button.
+ */
+export function ConfirmButton({
+  label,
+  title,
+  confirmLabel = label,
+  busyLabel = confirmLabel,
+  className,
+  onOpen,
+  onConfirm,
+  children,
+}: {
+  label: string;
+  title: string;
+  confirmLabel?: string;
+  busyLabel?: string;
+  className: string;
+  onOpen?: () => void;
+  onConfirm: () => Promise<void> | void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const open = () => {
+    onOpen?.();
+    setError("");
+    dialog.current?.showModal();
+  };
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await onConfirm();
+      dialog.current?.close();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "That did not work.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button className={className} onClick={open}>
+        {label}
+      </button>
+      <dialog ref={dialog} aria-label={title}>
+        <h2>{title}</h2>
+        {children}
+        {error && (
+          <p className="red" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="choices">
+          <button className="button" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={busy} onClick={() => void confirm()}>
+            {busy ? busyLabel : confirmLabel}
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+/**
  * Confirms a replay. The idempotency key is made when the dialog opens, so pressing
  * the button twice, or retrying after a dropped connection, sends once.
  */
@@ -141,57 +220,24 @@ export function ReplayButton({
   className: string;
   onDone: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const open = () => {
-    setKey(crypto.randomUUID());
-    setError("");
-    dialog.current?.showModal();
-  };
-  const confirm = async () => {
-    setBusy(true);
-    try {
-      await api(path, { idempotencyKey: key });
-      dialog.current?.close();
-      onDone();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "The replay did not start.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
-    <>
-      <button className={className} onClick={open}>
-        {label}
-      </button>
-      <dialog ref={dialog} aria-label={title}>
-        <h2>{title}</h2>
-        <p>The history so far is kept.</p>
-        <p>
-          Newer events may have arrived since. Your app should check the order as it
-          is now before changing it.
-        </p>
-        {error && (
-          <p className="red" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="choices">
-          <button className="button" onClick={() => dialog.current?.close()}>
-            Cancel
-          </button>
-          <button className="button primary" disabled={busy} onClick={() => void confirm()}>
-            {busy ? "Sending…" : label}
-          </button>
-        </div>
-      </dialog>
-    </>
+    <ConfirmButton
+      label={label}
+      title={title}
+      busyLabel="Sending…"
+      className={className}
+      onOpen={() => setKey(crypto.randomUUID())}
+      onConfirm={async () => {
+        await api(path, { idempotencyKey: key });
+        onDone();
+      }}
+    >
+      <p>The history so far is kept.</p>
+      <p>
+        Newer events may have arrived since. Your app should check the order as it
+        is now before changing it.
+      </p>
+    </ConfirmButton>
   );
 }

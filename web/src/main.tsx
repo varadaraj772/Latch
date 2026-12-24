@@ -9,7 +9,8 @@ import { createRoot } from "react-dom/client";
 import { api, forgetKey, saveKey, savedKey, takeKeyFromLink } from "./api";
 import { EventScreen } from "./EventScreen";
 import { HomeScreen } from "./Home";
-import { Link } from "./ui";
+import { RecoveryScreen } from "./Recovery";
+import { ConfirmButton, Link } from "./ui";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-sans/latin-700.css";
@@ -72,6 +73,30 @@ function SignIn({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** The same on every screen but sign-in. Sign out only for someone who is signed in. */
+function Header({ current, onSignOut }: { current: string; onSignOut?: () => void }) {
+  return (
+    <header>
+      <Link to="/" className="brand">
+        Latch
+      </Link>
+      <Link to="/recovery" current={current === "/recovery"}>
+        Recovery guide
+      </Link>
+      {onSignOut && (
+        <span className="signout">
+          <ConfirmButton label="Sign out" title="Sign out?" className="button" onConfirm={onSignOut}>
+            <p>You’ll need the access key to get back in.</p>
+          </ConfirmButton>
+        </span>
+      )}
+    </header>
+  );
+}
+
+/** "/recovery.html" is where the guide used to live; old links keep working. */
+const isGuide = (pathname: string) => pathname === "/recovery" || pathname === "/recovery.html";
+
 function App() {
   const [signedIn, setSignedIn] = useState(!!savedKey());
   const [url, setUrl] = useState(location.pathname + location.search);
@@ -81,6 +106,7 @@ function App() {
     return () => removeEventListener("popstate", update);
   }, []);
   // Move focus to the new page's heading, so keyboard and screen-reader users follow along.
+  // Changing only the part after # (the guide's provider) leaves focus where it is.
   useEffect(() => {
     document
       .querySelector<HTMLElement>("h1[tabindex]")
@@ -92,19 +118,18 @@ function App() {
     setSignedIn(false);
   }, []);
 
-  if (!signedIn) return <SignIn onDone={() => setSignedIn(true)} />;
   const { pathname, searchParams } = new URL(url, location.origin);
+  // The guide is readable without the key: it may be needed when nothing else works.
+  const guide = isGuide(pathname);
+  if (!signedIn && !guide) return <SignIn onDone={() => setSignedIn(true)} />;
   const eventId = pathname.match(/^\/events\/([^/]+)$/)?.[1];
   return (
     <div className="page">
-      <header>
-        <Link to="/" className="brand">
-          Latch
-        </Link>
-        <a href="/recovery.html">Recovery guide</a>
-        </header>
+      <Header current={guide ? "/recovery" : pathname} onSignOut={signedIn ? signOut : undefined} />
       <main>
-        {eventId ? (
+        {guide ? (
+          <RecoveryScreen />
+        ) : eventId ? (
           <EventScreen id={eventId} onDenied={signOut} />
         ) : (
           <HomeScreen
@@ -113,11 +138,6 @@ function App() {
           />
         )}
       </main>
-      <footer>
-        <button className="note-link" onClick={signOut}>
-          Sign out
-        </button>
-      </footer>
     </div>
   );
 }
