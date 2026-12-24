@@ -170,7 +170,7 @@ The summary was the AI's proposed fix for A's weakness on a phone.
 
 ## First UI rejected; second direction (2026-12-24)
 
-**PO rejected the first UI** (direction A, the logbook, built in b3cb3c8). Reasons, in the PO's words: "it repeats each problem, shows raw JSON and uses internal words I couldn't understand." This overrules the AI's build, and replaces the earlier choice of direction A.
+**PO rejected the first UI** (direction A, the logbook, built in b3cb3c8; [picture](design/first-ui-rejected.png)). Reasons, in the PO's words: "it repeats each problem, shows raw JSON and uses internal words I couldn't understand." This overrules the AI's build, and replaces the earlier choice of direction A.
 
 **New direction: the PO's two sketches (phone and laptop), made in a separate Claude chat**, not in this coding session. A headline naming the most serious problem, a diagram of senders → Latch → apps, and one card per problem with the one thing to do.
 
@@ -251,9 +251,11 @@ PO asked, with a two-hour limit. Checked against Stripe's docs: [List Events](ht
 
 ## Final screen design (2026-12-24)
 
-I offered two home screens built around an outage timeline ([signal band and run sheet](design/round2/)). **PO overruled both** and supplied their own designs for every screen ([design/final](design/final/)): rounded cards, pill controls, Nunito Sans, a circular icon and one word for each state.
+I offered two home screens built around an outage timeline ([signal band](design/option-rejected-signal-band.png) and [run sheet](design/round2/b-runsheet-failing.html)). **PO overruled both** and supplied their own designs for every screen ([design/final](design/final/)): rounded cards, pill controls, Nunito Sans, a circular icon and one word for each state.
 
 - **Lists are Newer/Older pages of ten**, replacing "Show 50 more". The list now counts what matches, so it can say "11 to 20 of 347"; that reverses the earlier "no total count, to save reads".
 - **The affected list uses Previous/Next, not Newer/Older.** It is ordered by what needs her first, not by time.
 - **The event list is one card without day headings**; a row that is not from today names its day.
 - **Where a mockup left out something the app already did, it was kept**: warnings, the address of a source, "Can't be removed", the untested-Stripe notice.
+
+As built: home on [a laptop](design/final-home-laptop.png) and [a phone](design/final-home-phone.png), drawn from made-up responses to show two apps down; and [one event's page](design/final-event-page.png), from the live site.
