@@ -1,0 +1,3 @@
+run                                          burst-ce2e7fc0
+seconds until all 100 recovered              101
+recovered destination deliveries             {"succeeded":100}

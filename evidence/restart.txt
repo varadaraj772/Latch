@@ -1,0 +1,5 @@
+run                                          restart-11a044c2
+redeployed while deliveries were in flight   yes
+seconds after redeploy until all 30 done     36
+slow destination deliveries                  {"succeeded":30}
+attempt outcomes                             [{"outcome":"succeeded","n":30}]

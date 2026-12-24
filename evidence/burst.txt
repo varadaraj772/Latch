@@ -1,0 +1,9 @@
+run                                          burst-ce2e7fc0
+100 requests sent over (s)                   10.1
+responses by status                          {"202":100}
+ingest response ms (median, p95)             [179,235]
+events recorded                              100
+healthy destination deliveries               {"succeeded":100}
+healthy latency ms (median, p95, max)        [44,134,498]
+hanging destination deliveries               {"in_flight":1,"pending":99}
+requests made to hanging destination         4

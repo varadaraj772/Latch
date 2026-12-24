@@ -60,6 +60,8 @@ The PO's view, which the choice rests on:
 
 - Did not read `ASSIGNMENT.md` when it appeared, and committed it with `git add -A`. Removed from the commit before any push.
 - Planned around one product direction without offering alternatives.
+- The first engine let a hanging destination receive 5 requests before probe mode, not the 3 in the arithmetic given to the PO. A test caught it; the limit now shrinks with each failure.
+- Installed a deprecated test package; switched to its renamed successor before writing tests.
 
 ## Cuts accepted to pay for research and the isolation test (PO, 2026-12-24)
 
@@ -111,6 +113,12 @@ AI design choices made while applying these, open to challenge:
 - Objects store no delivery IDs (ISOLATION.md had proposed that they would), so there is only one copy of the state.
 - Probe mode changes when a delivery goes dead: held deliveries use no attempts and expire after 1 hour.
 - Generic-source secrets live in D1, because a secret typed into the UI cannot become a Worker secret.
+
+## Time check after the delivery engine (2026-12-24, 10:50)
+
+About 1.25 h of wall clock since the project folder was created, including review.
+Steps 1-4 were estimated at 6.45 h. About 10.75 h of the budget remains against 8.95 h of
+estimated work. Not behind; no cuts proposed.
 
 ## Open
 

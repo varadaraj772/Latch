@@ -1,6 +1,6 @@
 # Latch: build plan (revision 4)
 
-Dated 2026-12-24. Status: **approved; scaffold in progress**.
+Dated 2026-12-24. Status: **delivery engine built and verified** ([VERIFICATION.md](VERIFICATION.md)).
 Choices and their reasons are tracked in [DECISIONS.md](DECISIONS.md).
 
 ## 1. Promise and its limits
@@ -244,7 +244,7 @@ estimate, to be checked against real time **after the delivery engine**.
 | 2 | Scaffold, schema, test harness | 0.75 |
 | 3 | Ingestion, four verifiers, dedup, fan-out, subjects | 1.45 |
 | 4 | Delivery engine: objects, claim, backoff, probe mode, sweeper; deployed tests | 2.25 |
-| | **Time check** | |
+| | **Time check:** about 1.25 h of wall clock used through step 4, against 6.45 h estimated | |
 | 6 | Incidents and alert | 1.05 |
 | 7 | Replay and customer lookup | 0.95 |
 | 9 | Three visual directions, choose one | 0.5 |

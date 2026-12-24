@@ -1,0 +1,4 @@
+run crash-0ad94915 | abort call: 200 aborted
+state just after abort [{"status":"in_flight","n":3},{"status":"pending","n":9}]
+seconds to finish 49 [{"status":"succeeded","n":12}]
+attempt outcomes [{"outcome":"succeeded","n":12},{"outcome":"unknown","n":3}]
