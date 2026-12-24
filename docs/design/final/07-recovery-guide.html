@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>07-recovery-guide</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+        background: #f3f4f6;
+      }
+      a {
+        color: #17181c;
+      }
+      a:hover {
+        color: #555b66;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      style="
+        width: 100%;
+        max-width: 1280px;
+        margin: 0 auto;
+        box-sizing: border-box;
+        padding: 20px 40px 40px;
+        background: #f3f4f6;
+        color: #17181c;
+        font-family: &quot;Nunito Sans&quot;, system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.45;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      "
+    >
+      <div
+        style="
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          background: #fff;
+          border-radius: 999px;
+          padding: 8px;
+        "
+      >
+        <a
+          href="#home"
+          aria-label="Latch home"
+          style="
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #17181c;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+          "
+          ><span
+            style="
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #17181c;
+              color: #fff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              style="flex: none"
+            >
+              <rect x="5" y="11" width="14" height="9" rx="3"></rect>
+              <path d="M8 11V8a4 4 0 0 1 8 0"></path></svg></span
+          >Latch</a
+        ><span
+          aria-hidden="true"
+          style="width: 1px; height: 28px; background: #c9ccd3; margin: 0 12px"
+        ></span>
+        <a
+          href="#events"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            color: #17181c;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path
+              d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"
+            ></path></svg
+          >Events</a
+        ><a
+          href="#try"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            color: #17181c;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path d="M8 5l11 7-11 7z"></path></svg
+          >Try it</a
+        ><a
+          href="#setup"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            color: #17181c;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path>
+            <circle cx="16" cy="7" r="2"></circle>
+            <circle cx="8" cy="17" r="2"></circle></svg
+          >Setup</a
+        ><a
+          href="#guide"
+          aria-current="page"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            background: #17181c;
+            color: #fff;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"></path></svg
+          >Recovery guide</a
+        >
+        <input
+          aria-label="Customer email or ID"
+          placeholder="Customer email or ID"
+          style="
+            margin-left: auto;
+            width: 280px;
+            height: 44px;
+            box-sizing: border-box;
+            border: 1px solid #c9ccd3;
+            border-radius: 999px;
+            padding: 0 18px;
+            font: inherit;
+          "
+        />
+        <button
+          style="
+            height: 44px;
+            border: 1px solid #c9ccd3;
+            border-radius: 999px;
+            background: #fff;
+            font: inherit;
+            font-weight: 700;
+            padding: 0 20px;
+          "
+        >
+          Sign out
+        </button>
+      </div>
+
+      <div>
+        <h1
+          style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.2"
+        >
+          Get missed events back
+        </h1>
+        <p style="margin: 4px 0 0; color: #555b66; font-size: 18px">
+          For events that never reached Latch. Taken from each service’s
+          documentation, not tried on a live account.
+        </p>
+      </div>
+      <div
+        style="
+          display: flex;
+          flex-wrap: wrap;
+          gap: 20px;
+          align-items: flex-start;
+        "
+      >
+        <div style="flex: 1 1 280px; min-width: 0">
+          <section
+            style="
+              background: #fff;
+              border-radius: 24px;
+              padding: 24px;
+              display: flex;
+              flex-direction: column;
+              gap: 14px;
+              min-width: 0;
+              padding: 12px;
+              gap: 4px;
+            "
+          >
+            <a
+              href="#0"
+              style="
+                display: flex;
+                align-items: center;
+                min-height: 48px;
+                padding: 0 18px;
+                border-radius: 999px;
+                text-decoration: none;
+                font-weight: 700;
+                background: #17181c;
+                color: #fff;
+              "
+              >Stripe</a
+            ><a
+              href="#1"
+              style="
+                display: flex;
+                align-items: center;
+                min-height: 48px;
+                padding: 0 18px;
+                border-radius: 999px;
+                text-decoration: none;
+                font-weight: 700;
+              "
+              >Shopify</a
+            ><a
+              href="#2"
+              style="
+                display: flex;
+                align-items: center;
+                min-height: 48px;
+                padding: 0 18px;
+                border-radius: 999px;
+                text-decoration: none;
+                font-weight: 700;
+              "
+              >GitHub</a
+            ><a
+              href="#3"
+              style="
+                display: flex;
+                align-items: center;
+                min-height: 48px;
+                padding: 0 18px;
+                border-radius: 999px;
+                text-decoration: none;
+                font-weight: 700;
+              "
+              >Requests Latch turned away</a
+            >
+          </section>
+        </div>
+        <div style="flex: 999 1 600px; min-width: 0">
+          <section
+            style="
+              background: #fff;
+              border-radius: 24px;
+              padding: 24px;
+              display: flex;
+              flex-direction: column;
+              gap: 14px;
+              min-width: 0;
+            "
+          >
+            <h2
+              style="
+                margin: 0;
+                font-size: 20px;
+                font-weight: 800;
+                line-height: 1.3;
+              "
+            >
+              Stripe
+            </h2>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 40px minmax(0, 1fr);
+                column-gap: 14px;
+                align-items: center;
+              "
+            >
+              <span
+                style="
+                  flex: none;
+                  width: 40px;
+                  height: 40px;
+                  border-radius: 50%;
+                  background: #17181c;
+                  color: #fff;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  font-weight: 800;
+                "
+                >1</span
+              >
+              <div>
+                <a href="#check">Let Latch check Stripe for you</a>. It lists
+                what is missing and imports it.
+              </div>
+            </div>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 40px minmax(0, 1fr);
+                column-gap: 14px;
+                align-items: center;
+              "
+            >
+              <span
+                style="
+                  flex: none;
+                  width: 40px;
+                  height: 40px;
+                  border-radius: 50%;
+                  background: #17181c;
+                  color: #fff;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  font-weight: 800;
+                "
+                >2</span
+              >
+              <div>
+                Or find them yourself: list events with
+                <code>delivery_success=false</code>. Stripe keeps them for 30
+                days.
+              </div>
+            </div>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 40px minmax(0, 1fr);
+                column-gap: 14px;
+                align-items: center;
+              "
+            >
+              <span
+                style="
+                  flex: none;
+                  width: 40px;
+                  height: 40px;
+                  border-radius: 50%;
+                  background: #17181c;
+                  color: #fff;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  font-weight: 800;
+                "
+                >3</span
+              >
+              <div>
+                Press Resend in the Stripe Dashboard (available for 15 days).
+              </div>
+            </div>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 40px minmax(0, 1fr);
+                column-gap: 14px;
+                align-items: center;
+              "
+            >
+              <span
+                style="
+                  flex: none;
+                  width: 40px;
+                  height: 40px;
+                  border-radius: 50%;
+                  background: #17181c;
+                  color: #fff;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  font-weight: 800;
+                "
+                >4</span
+              >
+              <div>Sending one twice is safe. Latch recognises it.</div>
+            </div>
+            <a href="#docs">Stripe’s instructions</a>
+          </section>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

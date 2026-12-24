@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>03-events</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+        background: #f3f4f6;
+      }
+      a {
+        color: #17181c;
+      }
+      a:hover {
+        color: #555b66;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      style="
+        width: 100%;
+        max-width: 1280px;
+        margin: 0 auto;
+        box-sizing: border-box;
+        padding: 20px 40px 40px;
+        background: #f3f4f6;
+        color: #17181c;
+        font-family: &quot;Nunito Sans&quot;, system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.45;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      "
+    >
+      <div
+        style="
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          background: #fff;
+          border-radius: 999px;
+          padding: 8px;
+        "
+      >
+        <a
+          href="#home"
+          aria-label="Latch home"
+          style="
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #17181c;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+          "
+          ><span
+            style="
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #17181c;
+              color: #fff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              style="flex: none"
+            >
+              <rect x="5" y="11" width="14" height="9" rx="3"></rect>
+              <path d="M8 11V8a4 4 0 0 1 8 0"></path></svg></span
+          >Latch</a
+        ><span
+          aria-hidden="true"
+          style="width: 1px; height: 28px; background: #c9ccd3; margin: 0 12px"
+        ></span>
+        <a
+          href="#events"
+          aria-current="page"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            background: #17181c;
+            color: #fff;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path
+              d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"
+            ></path></svg
+          >Events</a
+        ><a
+          href="#try"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            color: #17181c;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path d="M8 5l11 7-11 7z"></path></svg
+          >Try it</a
+        ><a
+          href="#setup"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            color: #17181c;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path>
+            <circle cx="16" cy="7" r="2"></circle>
+            <circle cx="8" cy="17" r="2"></circle></svg
+          >Setup</a
+        ><a
+          href="#guide"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            color: #17181c;
+          "
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex: none"
+          >
+            <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"></path></svg
+          >Recovery guide</a
+        >
+        <input
+          aria-label="Customer email or ID"
+          placeholder="Customer email or ID"
+          style="
+            margin-left: auto;
+            width: 280px;
+            height: 44px;
+            box-sizing: border-box;
+            border: 1px solid #c9ccd3;
+            border-radius: 999px;
+            padding: 0 18px;
+            font: inherit;
+          "
+        />
+        <button
+          style="
+            height: 44px;
+            border: 1px solid #c9ccd3;
+            border-radius: 999px;
+            background: #fff;
+            font: inherit;
+            font-weight: 700;
+            padding: 0 20px;
+          "
+        >
+          Sign out
+        </button>
+      </div>
+
+      <h1
+        style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.2"
+      >
+        Events
+      </h1>
+      <section
+        style="background: #fff; border-radius: 24px; padding: 12px 24px"
+      >
+        <a
+          href="#event"
+          style="
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #fff0cf;
+              color: #714700;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 7v5l3 2"></path>
+              <circle cx="12" cy="12" r="9"></circle></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Payment succeeded</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >priya.nair@example.com</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #714700; font-weight: 700"
+              >Waiting</span
+            ><span style="display: block; color: #555b66"
+              >Stripe, 11:57</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #fff0cf;
+              color: #714700;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 7v5l3 2"></path>
+              <circle cx="12" cy="12" r="9"></circle></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Order created</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >arjun.mehta@example.com</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #714700; font-weight: 700"
+              >Waiting</span
+            ><span style="display: block; color: #555b66"
+              >Shopify, 11:56</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #e3f4e8;
+              color: #14532d;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Code pushed</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >shop-web repository</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #14532d; font-weight: 700"
+              >Delivered</span
+            ><span style="display: block; color: #555b66"
+              >GitHub, 11:54</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #fff0cf;
+              color: #714700;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 7v5l3 2"></path>
+              <circle cx="12" cy="12" r="9"></circle></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Refund created</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >meera.krishnan.long.address@subdomain.example.com</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #714700; font-weight: 700"
+              >Waiting</span
+            ><span style="display: block; color: #555b66"
+              >Stripe, 11:52</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #fde7e4;
+              color: #a51d0c;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18"></path></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Order cancelled</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >rahul.iyer@example.com</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #a51d0c; font-weight: 700"
+              >Failed</span
+            ><span style="display: block; color: #555b66"
+              >Shopify, 11:49</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #e3f4e8;
+              color: #14532d;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Payment succeeded</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >sana.sheikh@example.com</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #14532d; font-weight: 700"
+              >Delivered</span
+            ><span style="display: block; color: #555b66"
+              >Stripe, 11:47</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #fff0cf;
+              color: #714700;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 7v5l3 2"></path>
+              <circle cx="12" cy="12" r="9"></circle></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Order paid</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >No email on this event</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #714700; font-weight: 700"
+              >Waiting</span
+            ><span style="display: block; color: #555b66"
+              >Shopify, 11:45</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #e3f4e8;
+              color: #14532d;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Order created</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >dev.patel@example.com</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #14532d; font-weight: 700"
+              >Delivered</span
+            ><span style="display: block; color: #555b66"
+              >Shopify, 11:41</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #e3f4e8;
+              color: #14532d;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Payment succeeded</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >ananya.rao@example.com</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #14532d; font-weight: 700"
+              >Delivered</span
+            ><span style="display: block; color: #555b66"
+              >Stripe, 11:38</span
+            ></span
+          ></a
+        >
+        <a
+          href="#event"
+          style="
+            border-top: 1px solid #e4e6ea;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            column-gap: 14px;
+            align-items: center;
+            padding: 12px 0;
+            text-decoration: none;
+          "
+          ><span
+            style="
+              flex: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: #e3f4e8;
+              color: #14532d;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            ><svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
+          ><span style="min-width: 0"
+            ><strong style="display: block">Code pushed</strong
+            ><span
+              style="display: block; color: #555b66; overflow-wrap: anywhere"
+              >warehouse-sync repository</span
+            ></span
+          ><span style="text-align: right; white-space: nowrap"
+            ><span style="display: block; color: #14532d; font-weight: 700"
+              >Delivered</span
+            ><span style="display: block; color: #555b66"
+              >GitHub, 11:30</span
+            ></span
+          ></a
+        >
+      </section>
+      <nav
+        aria-label="Pages of events"
+        style="
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          align-items: center;
+          justify-content: space-between;
+        "
+      >
+        <span style="color: #555b66">Showing 1 to 10 of 214 events</span>
+        <span style="display: flex; gap: 10px"
+          ><button
+            disabled
+            style="
+              height: 44px;
+              padding: 0 22px;
+              border-radius: 999px;
+              background: #fff;
+              font: inherit;
+              font-weight: 700;
+              border: 1px solid #dcdee3;
+              color: #8a8f99;
+            "
+          >
+            Newer</button
+          ><button
+            style="
+              height: 44px;
+              padding: 0 22px;
+              border-radius: 999px;
+              background: #fff;
+              font: inherit;
+              font-weight: 700;
+              border: 1px solid #17181c;
+              color: #17181c;
+            "
+          >
+            Older
+          </button></span
+        >
+      </nav>
+    </div>
+  </body>
+</html>
