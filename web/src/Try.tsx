@@ -73,7 +73,7 @@ function Send({
 
   return (
     <section className="panel step" aria-labelledby="send">
-      <Circle tone="ink">1</Circle>
+      <Circle tone="ink">2</Circle>
       <div className="body">
         <h2 id="send">Send events</h2>
         <p>Made-up payments, orders and code pushes, signed like real ones.</p>
@@ -249,11 +249,10 @@ export function TryScreen({ onDenied }: { onDenied: () => void }) {
           Send made-up events and break the practice apps. No server needed.
         </p>
       </div>
-      <Send samples={data?.samples} onSent={reload} />
       <section className="panel step" aria-labelledby="break">
-        <Circle tone="ink">2</Circle>
+        <Circle tone="ink">1</Circle>
         <div className="body">
-          <h2 id="break">Make an app fail, then fix it</h2>
+          <h2 id="break">Choose how each practice app behaves</h2>
           {error && <Failed error={error} retry={reload} stale={!!data} />}
           {!data && !error && <Loading label="Loading the practice apps" />}
           {data && (
@@ -266,11 +265,16 @@ export function TryScreen({ onDenied }: { onDenied: () => void }) {
           <p className="muted">Counts are for the last hour.</p>
         </div>
       </section>
+      <Send samples={data?.samples} onSent={reload} />
       <section className="panel step" aria-labelledby="look">
         <Circle tone="ink">3</Circle>
         <div className="body">
           <h2 id="look">See what Latch tells you</h2>
           <p>Home names the failing app, who is affected and what to do.</p>
+          <p>
+            Set the failing app back to “Works” to watch the waiting events
+            deliver.
+          </p>
           <p className="muted">
             A practice app you break here runs on a short clock: Latch reports
             the problem after 1 minute (15 for a real app) and gives up after 5
