@@ -222,3 +222,32 @@ export const incidentsFor = async (destinationId: string) =>
         alert_error: string | null;
       }>()
   ).results;
+
+/** Wraps D1 so that every statement's rows read and written are added up. */
+export function metered(db: D1Database) {
+  const total = { read: 0, written: 0 };
+  const add = <T>(result: D1Result<T>) => {
+    total.read += result.meta.rows_read;
+    total.written += result.meta.rows_written;
+    return result;
+  };
+  // batch() needs the real statements back.
+  const originals = new Map<D1PreparedStatement, D1PreparedStatement>();
+  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
+    // Only the methods the store uses; hence the cast.
+    const wrapped = {
+      bind: (...args: unknown[]) => wrap(statement.bind(...args)),
+      all: async () => add(await statement.all()),
+      run: async () => add(await statement.run()),
+      first: async () => add(await statement.all()).results[0] ?? null,
+    } as unknown as D1PreparedStatement;
+    originals.set(wrapped, statement);
+    return wrapped;
+  };
+  const counted = {
+    prepare: (sql: string) => wrap(db.prepare(sql)),
+    batch: async (statements: D1PreparedStatement[]) =>
+      (await db.batch(statements.map((s) => originals.get(s)!))).map(add),
+  } as unknown as D1Database;
+  return { db: counted, total };
+}
