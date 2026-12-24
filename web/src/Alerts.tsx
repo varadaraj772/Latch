@@ -22,23 +22,23 @@ function Sent({
     <div className="message">
       {state === "sent" ? (
         <Status icon="check" tone="green">
-          {what} sent {sent_at ? `at ${time(sent_at)} ` : ""}to {to}
+          {what} delivered {sent_at ? `at ${time(sent_at)} ` : ""}to {to}
         </Status>
       ) : state === "failed" ? (
         <Status icon="cross" tone="red">
-          {what} not sent: {reason}. Latch gave up after {max_tries} tries.
+          {what} failed: {reason}. Latch gave up after {max_tries} tries.
         </Status>
       ) : state === "skipped" ? (
         <Status icon="alert" tone="amber">
-          {what} not sent: the problem was over before it got through
+          {what} not needed: the problem was over before it could be delivered
           {reason ? `, because ${reason}` : ""}.
         </Status>
       ) : (
         <Status icon="clock" tone="amber">
-          {what} not sent yet
+          {what} waiting
           {reason
             ? `: ${reason}. Latch tries again at ${time(next_try_at!)} (${tries} of ${max_tries} tries used).`
-            : ". Latch sends it within a minute."}
+            : ". Latch delivers it within a minute."}
         </Status>
       )}
       {text && <pre>{text}</pre>}
@@ -65,10 +65,12 @@ function Messages({
 
 const brief = ({ state, sent_at }: Message) =>
   state === "sent"
-    ? `Alert sent${sent_at ? ` at ${time(sent_at)}` : ""}`
+    ? `Alert delivered${sent_at ? ` at ${time(sent_at)}` : ""}`
     : state === "waiting"
-      ? "Alert not sent yet"
-      : "Alert not sent";
+      ? "Alert waiting"
+      : state === "failed"
+        ? "Alert failed"
+        : "Alert not needed";
 
 /** On a problem's card. One line, with the wording folded away. */
 export function CardAlert({
@@ -106,7 +108,7 @@ export function AlertHistory({
   return (
     <details className="panel history" open={!!linked || undefined}>
       <summary>
-        Alerts Latch has sent or tried to send ({alerts.length})
+        Alerts Latch has delivered or tried to deliver ({alerts.length})
       </summary>
       <ul>
         {alerts.map((record) => (

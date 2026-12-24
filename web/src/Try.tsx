@@ -55,7 +55,7 @@ function Send({
         } catch (cause) {
           state.failed++;
           state.problem =
-            cause instanceof Error ? cause.message : "It was not sent.";
+            cause instanceof Error ? cause.message : "It was not saved.";
           if (cause instanceof ApiError && cause.status === 429) {
             state.limited = true;
             next = total;
@@ -120,7 +120,7 @@ function Send({
           ) : run.failed ? (
             <Status icon="alert" tone="amber">
               Latch saved {run.accepted} of {run.total}.{" "}
-              {count(run.failed, "was", "were")} not sent: {run.problem}
+              {count(run.failed, "was", "were")} not saved: {run.problem}
             </Status>
           ) : (
             <Status icon="check" tone="green">
@@ -151,7 +151,7 @@ function note(app: App) {
   if (app.mode === "slow" || app.mode === "hang")
     return "It takes 4 seconds to answer. The other apps do not wait for it.";
   if (app.failing_since && app.waiting)
-    return "It works again. Latch is sending what it kept.";
+    return "It works again. Latch is delivering what was waiting.";
   return "It answers straight away.";
 }
 
@@ -214,7 +214,7 @@ function AppCard({ app, onChange }: { app: App; onChange: () => void }) {
       <p>{note(app)}</p>
       <dl>
         <div>
-          <dt>Received</dt>
+          <dt>Delivered</dt>
           <dd>{app.received}</dd>
         </div>
         <div className={app.waiting ? "amber" : ""}>
@@ -222,7 +222,7 @@ function AppCard({ app, onChange }: { app: App; onChange: () => void }) {
           <dd>{app.waiting}</dd>
         </div>
         <div className={app.not_sent ? "red" : ""}>
-          <dt>Not sent</dt>
+          <dt>Failed</dt>
           <dd>{app.not_sent}</dd>
         </div>
       </dl>

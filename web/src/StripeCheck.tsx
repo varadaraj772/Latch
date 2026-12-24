@@ -305,7 +305,7 @@ export function StripeCheckScreen({ onDenied }: { onDenied: () => void }) {
                         >
                           <p>
                             Latch saves {chosen.length === 1 ? "it" : "them"}{" "}
-                            and sends {chosen.length === 1 ? "it" : "them"} on
+                            and delivers {chosen.length === 1 ? "it" : "them"}{" "}
                             to{" "}
                             {found.asked.practice
                               ? "the practice apps only"

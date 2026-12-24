@@ -272,16 +272,16 @@ function RemoveApp({
         onDone();
       }}
     >
-      <p>Latch stops sending to it, and you cannot undo this.</p>
+      <p>Latch stops delivering to it, and you cannot undo this.</p>
       <p>
         {app.waiting ? (
           <>
             <b>
               {count(app.waiting, "event is", "events are")} waiting and will
-              not be sent.
+              not be delivered.
             </b>{" "}
             {app.waiting === 1 ? "It stays" : "They stay"} in the history,
-            marked “Not sent. The app was removed”.
+            marked “Failed. The app was removed”.
           </>
         ) : (
           "Nothing is waiting for it."
@@ -343,7 +343,7 @@ function RemoveSource({
       {source.waiting > 0 && (
         <p>
           {count(source.waiting, "delivery", "deliveries")} still waiting will
-          still be sent.
+          still be delivered.
         </p>
       )}
     </ConfirmButton>
@@ -416,7 +416,7 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                 options={data.sources}
               />
               <p className="muted">
-                Sample events from Try it are never sent to your apps.
+                Sample events from Try it are never delivered to your apps.
               </p>
             </AddForm>
             <p className="muted">Where Latch sends events.</p>
@@ -520,7 +520,7 @@ export function SetupScreen({ onDenied }: { onDenied: () => void }) {
                       <small>Goes to {listed(source.apps)}</small>
                     ) : (
                       <small className="amber">
-                        Goes nowhere: its events are saved, not sent
+                        Goes nowhere: its events are saved, not delivered
                       </small>
                     )}
                     {source.provider !== "generic" && (

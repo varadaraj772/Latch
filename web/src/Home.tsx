@@ -210,13 +210,13 @@ function headline(
         title: `Your ${p.name} is not getting events`,
         text: p.waiting
           ? `${count(p.waiting, "event is", "events are")} saved and waiting for it.`
-          : "Latch has stopped trying some events. They are still saved.",
+          : "Some events failed: Latch gave up on them. They are still saved.",
       };
     }
     case "missed":
       return {
         title: `Your ${first.problem.name} missed some events`,
-        text: `Latch stopped trying to send ${count(first.problem.needs_action, "event")}. ${first.problem.needs_action === 1 ? "It is saved, and you can send it" : "They are saved, and you can send them"} again.`,
+        text: `${count(first.problem.needs_action, "event")} failed: Latch gave up. ${first.problem.needs_action === 1 ? "It is saved, and you can send it" : "They are saved, and you can send them"} again.`,
       };
     case "refused": {
       const r = first.rejection;
@@ -231,12 +231,12 @@ function headline(
     case "paused":
       return {
         title: `Your ${first.app.name} is paused`,
-        text: "Latch is saving its events and will send them when you resume.",
+        text: "Latch is saving its events and will deliver them when you resume.",
       };
     case "recovering":
       return {
         title: `Your ${first.problem.name} is working again`,
-        text: "Latch is sending what it saved. There is nothing to do.",
+        text: "Latch is delivering what was waiting. There is nothing to do.",
       };
   }
 }
@@ -297,8 +297,8 @@ function AppsNow({ home, items }: { home: Home; items: Item[] }) {
         unused,
         "clock",
         "grey",
-        "has had nothing sent to it yet.",
-        "have had nothing sent to them yet.",
+        "has had nothing delivered to it yet.",
+        "have had nothing delivered to them yet.",
       )}
     </ul>
   );
@@ -340,7 +340,7 @@ function Everyone({
   if (error) return <Failed error={error} retry={reload} />;
   if (!data) return <Loading label="Loading everyone affected" />;
   const status = (s: Subject) =>
-    s.needs_action ? "not sent" : s.waiting ? "waiting" : "delivered";
+    s.needs_action ? "failed" : s.waiting ? "waiting" : "delivered";
   const unnamed = data.unidentified.reduce((n, s) => n + s.affected, 0);
   const all = [...data.customers, ...data.repositories];
   // In the server's order: what needs her first, so these are not newer and older.
@@ -482,7 +482,7 @@ function ProblemCard({
     : kind === "recovering"
       ? "Working again"
       : kind === "missed"
-        ? "Latch stopped trying"
+        ? "Failed"
         : `Failing for ${minutes(now - p.failing_since!)}`;
   const older =
     p.needs_action === 1
@@ -524,7 +524,7 @@ function ProblemCard({
     >
       <p>
         {kind === "recovering" ? (
-          `Nothing to do. Latch is sending ${count(p.waiting, "event")} now.`
+          `Nothing to do. Latch is delivering ${count(p.waiting, "event")} now.`
         ) : (
           <>
             {kind === "failing" && `${symptom(p)} `}
@@ -532,16 +532,16 @@ function ProblemCard({
               <>
                 {count(p.waiting, "event is", "events are")} waiting and will{" "}
                 {paused
-                  ? `be sent when you resume. It is paused, so fix it first.`
-                  : `send ${one ? "itself" : "themselves"} once it works.`}
+                  ? `be delivered when you resume. It is paused, so fix it first.`
+                  : `be delivered once it works.`}
                 {p.held_until
                   ? ` ${one ? "It is" : "The oldest is"} kept until ${day(p.held_until)}.`
                   : ""}
                 {p.needs_action > 0 &&
-                  ` Latch has stopped trying ${older} again after the fix.`}
+                  ` Latch gave up on ${older} again after the fix.`}
               </>
             ) : (
-              `Latch stopped trying ${count(p.needs_action, "event")}. ${p.needs_action === 1 ? "It is saved: send it" : "They are saved: send them"} again after the fix.`
+              `${count(p.needs_action, "event")} failed: Latch gave up. ${p.needs_action === 1 ? "It is saved: send it" : "They are saved: send them"} again after the fix.`
             )}
           </>
         )}

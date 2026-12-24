@@ -110,7 +110,7 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   if (due.failing_since === null) {
     return (
       `Latch: ${due.name} rejected ${events(affected)}${status ? ` (${status})` : ""}. ` +
-      `Latch stopped trying. Check the app, then send ${affected === 1 ? "it" : "them"} again.`
+      `Failed: Latch gave up. Check the app, then send ${affected === 1 ? "it" : "them"} again.`
     );
   }
   const how =
@@ -122,9 +122,9 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   const one = affected === 1;
   const keeping =
     held && oldest !== null
-      ? `Latch is keeping ${one ? "it" : "them, the oldest"} until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}. ` +
-        `Fix the app and ${one ? "it sends by itself" : "they send by themselves"}.`
-      : `Latch has stopped trying. Fix the app, then send ${one ? "it" : "them"} again.`;
+      ? `Waiting: Latch is keeping ${one ? "it" : "them, the oldest"} until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}. ` +
+        `Fix the app and ${one ? "it is" : "they are"} delivered.`
+      : `Failed: Latch gave up. Fix the app, then send ${one ? "it" : "them"} again.`;
   return `Latch: ${due.name} ${how} since ${clock(env, due.failing_since)}. ${events(affected)} affected. ${keeping}`;
 }
 

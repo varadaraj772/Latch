@@ -26,7 +26,7 @@ function standing(
     return {
       icon: "check",
       tone: "green",
-      text: `Sent ${time(d.completed_at!)}`,
+      text: `Delivered ${time(d.completed_at!)}`,
     };
   if (received)
     return {
@@ -34,14 +34,14 @@ function standing(
       tone: "green",
       text:
         d.status === "dead"
-          ? "It has it. A later send failed"
-          : "It has it. Sending again",
+          ? "Delivered. Sending it again failed"
+          : "Delivered. Waiting to deliver it again",
     };
   if (d.status === "dead" && d.dead_reason === "app_removed")
     return {
       icon: "cross",
       tone: "red",
-      text: "Not sent. The app was removed",
+      text: "Failed. The app was removed",
     };
   if (d.status === "dead") {
     return {
@@ -49,18 +49,22 @@ function standing(
       tone: "red",
       text:
         d.dead_reason === "held_too_long"
-          ? "Not sent. It waited too long"
-          : "Not sent. Latch stopped trying",
+          ? "Failed. It waited too long, so Latch gave up"
+          : "Failed. Latch gave up",
     };
   }
   if (d.paused)
     return {
       icon: "pause",
       tone: "amber",
-      text: "Waiting: the app is paused",
+      text: "Waiting. The app is paused",
     };
   if (d.status === "in_flight")
-    return { icon: "clock", tone: "grey", text: "Sending now" };
+    return {
+      icon: "clock",
+      tone: "grey",
+      text: "Waiting. Being delivered now",
+    };
   if (d.failing_since)
     return {
       icon: "clock",
@@ -70,7 +74,7 @@ function standing(
   return {
     icon: "clock",
     tone: "amber",
-    text: `Trying again at ${time(d.next_attempt_at)}`,
+    text: `Waiting. Trying again at ${time(d.next_attempt_at)}`,
   };
 }
 
@@ -79,9 +83,13 @@ function step(
   app: string,
 ): { icon: IconName; tone: Tone; text: string } {
   if (a.outcome === "succeeded")
-    return { icon: "check", tone: "green", text: `${app} received it` };
+    return { icon: "check", tone: "green", text: `Delivered to ${app}` };
   if (a.outcome === null)
-    return { icon: "clock", tone: "grey", text: `Sending to ${app}` };
+    return {
+      icon: "clock",
+      tone: "grey",
+      text: `Waiting for ${app} to answer`,
+    };
   if (a.outcome === "http_error")
     return {
       icon: "cross",
@@ -197,7 +205,7 @@ export function EventScreen({
       {error && <Failed error={error} retry={reload} stale />}
       <div className="headline">
         <h1 tabIndex={-1}>
-          {onItsWay ? "Latch is sending this event" : headline}
+          {onItsWay ? "Latch is delivering this event" : headline}
         </h1>
         <p>
           {typeName(event.type)} from {sourceName(event.source)}, arrived{" "}
