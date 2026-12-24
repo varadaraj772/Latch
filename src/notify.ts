@@ -82,23 +82,25 @@ async function compose(env: Env, kind: Kind, due: Due): Promise<string> {
   const { affected, held, oldest, last } = facts;
 
   if (kind === "resolved") {
-    return `Latch: ${due.name} is receiving again. All ${events(affected)} affected are delivered. Nothing to do.`;
+    const all = affected === 1 ? "The 1 event affected is" : `All ${events(affected)} affected are`;
+    return `Latch: ${due.name} is receiving again. ${all} delivered. Nothing to do.`;
   }
 
   const [outcome, status] = (last ?? "").split(":");
   if (due.failing_since === null) {
     return (
       `Latch: ${due.name} rejected ${events(affected)}${status ? ` (${status})` : ""}. ` +
-      "Latch stopped trying. Check the app, then send them again."
+      `Latch stopped trying. Check the app, then send ${affected === 1 ? "it" : "them"} again.`
     );
   }
   const how =
     outcome === "http_error" ? `has answered ${status}` : outcome === "timeout" ? "has not answered" : "has been unreachable";
+  const one = affected === 1;
   const keeping =
     held && oldest !== null
-      ? `Latch is keeping them, the oldest until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}. ` +
-        "Fix the app and they send by themselves."
-      : "Latch has stopped trying. Fix the app, then send them again.";
+      ? `Latch is keeping ${one ? "it" : "them, the oldest"} until ${clock(env, oldest + PROFILES[due.retry_profile].holdMs, true)}. ` +
+        `Fix the app and ${one ? "it sends by itself" : "they send by themselves"}.`
+      : `Latch has stopped trying. Fix the app, then send ${one ? "it" : "them"} again.`;
   return `Latch: ${due.name} ${how} since ${clock(env, due.failing_since)}. ${events(affected)} affected. ${keeping}`;
 }
 
