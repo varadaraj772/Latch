@@ -1,6 +1,6 @@
 # Latch: build plan (revision 3)
 
-Dated 2026-12-24. Status: **approved to start the deployment spike**.
+Dated 2026-12-24. Status: **direction A chosen**; gaps against the brief are open in DECISIONS.md.
 Choices and their reasons are tracked in [DECISIONS.md](DECISIONS.md).
 
 ## 1. Promise and its limits
@@ -62,7 +62,6 @@ incidents      (id, destination_id, opened_at, resolved_at,
                 alert_state, alert_attempts, alerted_at, alert_error)
                 -- partial unique index: one open incident per destination
 replay_batches (id, idempotency_key UNIQUE, filter_json, created_at)
-customer_identities (source_id, external_id, email, PRIMARY KEY(source_id, external_id))
 ingest_rejections   (source_id, reason, minute, count)
 ```
 
@@ -138,8 +137,8 @@ playground preset uses a 60 s window.
 **Collects** that destination's unfinished failed deliveries, and later failures while open.
 Later failures send no further alert.
 
-**Resolves** when every delivery in it has succeeded (directly or by replay), or
-when Riya closes it manually. A later failure opens a new incident with a new alert.
+**Resolves** when every delivery in it has succeeded, directly or by replay. A later
+failure opens a new incident with a new alert.
 
 **Alert: sent at least once** per incident, as a Slack-compatible `{"text": ...}` POST
 with destination, first failure, affected count and link. The URL is a Worker secret.
@@ -152,10 +151,9 @@ With no Slack URL configured, the alert goes to the sink so reviewers can inspec
 
 ## 7. When Latch may have missed events
 
-Smallest useful version: a **recovery guide** per source. Riya picks a time window.
-Latch shows what it accepted and rejected in that window, then the provider's steps
-with the window filled in, as text to copy. Latch holds no provider API keys and
-calls no provider API.
+Smallest useful version: a **recovery guide**, a documentation page linked from the
+app, with each provider's steps. Latch holds no provider API keys and calls no
+provider API.
 
 The signal Latch has is signature or size rejections. It cannot detect its own
 downtime; an external uptime monitor on `/healthz` is the recommended check.
@@ -173,19 +171,19 @@ The steps have not been run against live provider accounts.
 
 ## 8. Affected customers
 
-Each event gets a **subject**: `customer`, `repository` or none.
+Each event gets a **subject**: `customer`, `repository` or none. Subjects are grouped
+within one source only.
 
 | Case | Rule |
 |---|---|
 | Stripe or Shopify with a customer ID | Key is (source, ID) |
-| Email but no ID (guest checkout) | Key is the normalised email |
+| Email but no ID (guest checkout) | Key is (source, normalised email) |
 | Neither | "Unidentified": counted and listed by event, never dropped |
-| Same person in Stripe and Shopify | Merged only on exact email after trimming and lowercasing. Labelled "matched by email", with both IDs shown |
-| ID now, email seen on another event | `customer_identities` remembers it, so both group together |
-| GitHub | The repository is the subject, listed under "Repositories", never counted as a customer |
+| GitHub | The repository is the subject, never counted as a customer |
 
-No fuzzy matching, name matching or `+tag` stripping. Limits: a shared mailbox can
-merge two people; differing emails keep one person split; Shopify may
+**The UI never claims a number of unique people.** It counts records per source, for
+example "7 Stripe customer records, 3 Shopify, 2 events with no customer identified".
+One person can appear more than once. Shopify may
 [redact customer fields](https://shopify.dev/docs/apps/launch/protected-customer-data)
 for unapproved apps.
 
@@ -196,11 +194,11 @@ for unapproved apps.
    Recovering items are shown apart from those needing action. No resolved history.
    Empty state: "Nothing needs you", with the last event time per source.
 2. **Incident detail**: reached from home.
-3. **Events**: filter by status and source.
-4. **Event detail**: payload, deliveries, attempt history, replay.
-5. **Destinations**: add, edit, pause, health, and choose which sources route to it.
+3. **Events**: filter by status and destination.
+4. **Event detail**: payload, deliveries, attempt history, single replay. Bulk replay is on incidents only.
+5. **Destinations**: add, pause, health, change URL and routed sources. Name and preset are fixed.
 6. **Playground**: send signed sample events; choose success, error, slow or outage.
-7. **Recovery guide**: per source (section 7).
+The recovery guide (section 7) is linked from the app.
 
 Sources are seeded (one per provider) with no management screen. A destination's
 signing secret is shown once, in the response that creates it, and never returned again.

@@ -1,8 +1,8 @@
 # Research and product directions
 
 Written 2026-12-24, **after** the first two plans and the deployment spike. It should
-have come first. Directions are not yet chosen, and the plan in [PLAN.md](PLAN.md)
-is one candidate, not the default.
+have come first. The product owner then chose **direction A**
+([DECISIONS.md](DECISIONS.md)).
 
 ## 1. The problem
 
@@ -106,7 +106,8 @@ and provider-silence alerts (needs traffic baselines we will not have).
 Workers, D1, Queues and Cron fit a demo under any direction. Whether Queues alone can
 isolate destinations is open; the next experiment compares it with Durable Objects.
 
-## 7. Open inputs
+## 7. Product owner's view (given after this research)
 
-Two statements of the product owner's view were left blank: Riya's most urgent moment,
-and how the product should feel. The table in section 5 offers one candidate per direction.
+Riya's most urgent moment: a customer says they paid and got nothing; she needs what
+failed, who else is affected and how to resend safely. Feel: calm and plain, like an
+incident log, with what needs her first.
